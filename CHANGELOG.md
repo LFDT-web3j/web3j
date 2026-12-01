@@ -11,7 +11,10 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 ### Features
 
 - Make `Web3jService` AutoCloseable and provide default `close()` on `Web3j` [#2266](https://github.com/LFDT-web3j/web3j/pull/2266)
+
 ### BREAKING CHANGES
+
+- Move George Tebrean from Active Maintainers to Emeritus Maintainers [#2341](https://github.com/LFDT-web3j/web3j/pull/2341)
 
 # [6.1.0](https://github.com/LFDT-web3j/web3j/releases/tag/v6.1.0) (2026-10-23)
 

@@ -9,11 +9,9 @@ Maintainers
 | Name           | Github                 | LFID      |
 |----------------|------------------------|-----------|
 | Conor Svensson | [conor10][conor10]     | conor     |
-| George Ţebrean | [gtebrean][gtebrean]   | gtebrean  |
 | Nischal Sharma | [NickSneo][NickSneo]   | nicks1106 |
 
 [conor10]: https://github.com/conor10
-[gtebrean]: https://github.com/gtebrean
 [NickSneo]: https://github.com/NickSneo
 
 
@@ -24,9 +22,11 @@ Maintainers
 |-----------------|---------------------|---------|
 | Christian Felde | [cfelde][cfelde]    |  cfelde |
 | Andrii Kliui   | [andrii-kl][andrii-kl] | andrii.k  |
+| George Ţebrean | [gtebrean][gtebrean]   | gtebrean  |
 
 [cfelde]: https://github.com/cfelde
 [andrii-kl]: https://github.com/andrii-kl
+[gtebrean]: https://github.com/gtebrean
 
 ## Becoming a Maintainer
 
