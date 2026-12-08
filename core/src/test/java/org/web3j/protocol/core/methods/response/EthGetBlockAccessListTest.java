@@ -137,11 +137,13 @@ class EthGetBlockAccessListTest extends ResponseTester {
 
     @Test
     void preservesRpcErrorCodesMessagesAndData() {
-        for (int code : new int[] {-32001, 4444, -32601}) {
+        for (int code : new int[] {-32001, 4444, -32601, -32000}) {
             String message =
                     code == 4444
                             ? "Pruned history unavailable"
-                            : code == -32001 ? "Resource not found" : "Method not found";
+                            : code == -32001
+                                    ? "Resource not found"
+                                    : code == -32000 ? "Invalid input" : "Method not found";
             buildResponse(
                     """
                     {"jsonrpc":"2.0","id":1,"error":{"code":%d,"message":"%s","data":{"reason":"test"}}}

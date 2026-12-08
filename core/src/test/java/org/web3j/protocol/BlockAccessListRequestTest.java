@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import org.web3j.protocol.core.BlockReference;
 import org.web3j.protocol.core.DefaultBlockParameter;
 import org.web3j.protocol.core.DefaultBlockParameterName;
 import org.web3j.protocol.http.HttpService;
@@ -56,6 +57,34 @@ class BlockAccessListRequestTest extends RequestTester {
         String hash = "0x" + "ab".repeat(32);
         web3j.ethGetBlockAccessList(hash).send();
         verifyRequest(hash);
+    }
+
+    @Test
+    void sendsBlockNumberObject() throws Exception {
+        web3j.ethGetBlockAccessList(BlockReference.byNumber(BigInteger.valueOf(1234))).send();
+        verifyObject("{\"blockNumber\":\"0x4d2\"}");
+    }
+
+    @Test
+    void sendsBlockHashObjectWithoutCanonicality() throws Exception {
+        String hash = "0x" + "ab".repeat(32);
+        web3j.ethGetBlockAccessList(BlockReference.byHash(hash)).send();
+        verifyObject("{\"blockHash\":\"" + hash + "\"}");
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void preservesRequestedCanonicality(boolean canonical) throws Exception {
+        String hash = "0x" + "ab".repeat(32);
+        web3j.ethGetBlockAccessList(BlockReference.byHash(hash, canonical)).send();
+        verifyObject("{\"blockHash\":\"" + hash + "\",\"requireCanonical\":" + canonical + "}");
+    }
+
+    private void verifyObject(String block) throws Exception {
+        verifyResult(
+                "{\"jsonrpc\":\"2.0\",\"method\":\"eth_getBlockAccessList\",\"params\":["
+                        + block
+                        + "],\"id\":1}");
     }
 
     private void verifyRequest(String block) throws Exception {

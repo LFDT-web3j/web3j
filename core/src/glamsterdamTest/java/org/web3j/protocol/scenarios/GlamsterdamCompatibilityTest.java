@@ -26,6 +26,8 @@ import org.web3j.crypto.BlockAccessListCodec;
 import org.web3j.crypto.Hash;
 import org.web3j.crypto.SampleKeys;
 import org.web3j.protocol.Web3j;
+import org.web3j.protocol.core.BlockReference;
+import org.web3j.protocol.core.DefaultBlockParameter;
 import org.web3j.protocol.core.DefaultBlockParameterName;
 import org.web3j.protocol.core.Request;
 import org.web3j.protocol.core.methods.request.Transaction;
@@ -306,6 +308,43 @@ class GlamsterdamCompatibilityTest {
     }
 
     @Test
+    void lightweightHeadersMatchFullBlockAndPreserveNullResults() throws Exception {
+        var receipt = transfer.sendFunds(freshAddress(), BigDecimal.ONE, Convert.Unit.WEI).send();
+        var block = web3j.ethGetBlockByHash(receipt.getBlockHash(), false).send().getBlock();
+        for (var request :
+                List.of(
+                        web3j.ethGetHeaderByHash(block.getHash()),
+                        web3j.ethGetHeaderByNumber(
+                                DefaultBlockParameter.valueOf(block.getNumber())))) {
+            var response = request.send();
+            assertFalse(
+                    response.hasError(),
+                    () -> response.hasError() ? response.getError().getMessage() : "");
+            var header = response.getBlock();
+            assertNotNull(header);
+            assertEquals(block.getHash(), header.getHash());
+            assertEquals(block.getNumber(), header.getNumber());
+            assertEquals(block.getStateRoot(), header.getStateRoot());
+            assertEquals(block.getTransactionsRoot(), header.getTransactionsRoot());
+            assertEquals(block.getBlockAccessListHash(), header.getBlockAccessListHash());
+            assertEquals(block.getSlotNumber(), header.getSlotNumber());
+            assertEquals(block.getRequestsHash(), header.getRequestsHash());
+            assertNull(header.getTransactions());
+            assertNull(header.getWithdrawals());
+        }
+        for (var request :
+                List.of(
+                        web3j.ethGetHeaderByHash("0x" + "ff".repeat(32)),
+                        web3j.ethGetHeaderByNumber(DefaultBlockParameterName.PENDING),
+                        web3j.ethGetHeaderByNumber(
+                                DefaultBlockParameter.valueOf(BigInteger.ONE.shiftLeft(48))))) {
+            var response = request.send();
+            assertFalse(response.hasError());
+            assertNull(response.getBlock());
+        }
+    }
+
+    @Test
     void blockAccessListRpcPreservesClientResultsAndHeaderCommitments() throws Exception {
         var receipt = transfer.sendFunds(freshAddress(), BigDecimal.ONE, Convert.Unit.WEI).send();
         var response = web3j.ethGetBlockAccessList(receipt.getBlockHash()).send();
@@ -336,6 +375,18 @@ class GlamsterdamCompatibilityTest {
                         .send()
                         .getBlockAccessList()
                         .orElseThrow());
+        for (var reference :
+                List.of(
+                        BlockReference.byNumber(receipt.getBlockNumber()),
+                        BlockReference.byHash(receipt.getBlockHash()),
+                        BlockReference.byHash(receipt.getBlockHash(), true),
+                        BlockReference.byHash(receipt.getBlockHash(), false))) {
+            var referenced = web3j.ethGetBlockAccessList(reference).send();
+            assertFalse(
+                    referenced.hasError(),
+                    () -> referenced.hasError() ? referenced.getError().getMessage() : "");
+            assertEquals(bal, referenced.getBlockAccessList().orElseThrow());
+        }
         var pending = web3j.ethGetBlockAccessList(DefaultBlockParameterName.PENDING).send();
         assertFalse(pending.hasError());
         assertTrue(pending.getBlockAccessList().isEmpty());

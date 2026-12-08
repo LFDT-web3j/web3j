@@ -496,6 +496,30 @@ public class JsonRpc2_0Web3j implements Web3j {
     }
 
     @Override
+    public Request<?, EthBlock> ethGetHeaderByHash(String blockHash) {
+        return new Request<>(
+                "eth_getHeaderByHash", Arrays.asList(blockHash), web3jService, EthBlock.class);
+    }
+
+    @Override
+    public Request<?, EthBlock> ethGetHeaderByNumber(DefaultBlockParameter block) {
+        return new Request<>(
+                "eth_getHeaderByNumber",
+                Arrays.asList(block.getValue()),
+                web3jService,
+                EthBlock.class);
+    }
+
+    @Override
+    public Request<?, EthGetBlockAccessList> ethGetBlockAccessList(BlockReference block) {
+        return new Request<>(
+                "eth_getBlockAccessList",
+                Arrays.asList(block),
+                web3jService,
+                EthGetBlockAccessList.class);
+    }
+
+    @Override
     public Request<?, EthGetBlockAccessList> ethGetBlockAccessList(String blockNumberOrTagOrHash) {
         return new Request<>(
                 "eth_getBlockAccessList",

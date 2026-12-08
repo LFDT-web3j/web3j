@@ -195,6 +195,25 @@ public interface Ethereum {
     Request<?, EthBlock> ethGetBlockByNumber(
             DefaultBlockParameter defaultBlockParameter, boolean returnFullTransactionObjects);
 
+    /**
+     * Retrieve only the execution header by hash. Body fields in the returned Block are absent.
+     * Unknown blocks return null; RPC errors remain available through getError().
+     */
+    default Request<?, EthBlock> ethGetHeaderByHash(String blockHash) {
+        throw new UnsupportedOperationException("eth_getHeaderByHash is not implemented");
+    }
+
+    /** Retrieve only the execution header by number or tag; pending returns null. */
+    default Request<?, EthBlock> ethGetHeaderByNumber(DefaultBlockParameter block) {
+        throw new UnsupportedOperationException("eth_getHeaderByNumber is not implemented");
+    }
+
+    /** Retrieve a BAL with an EIP-1898 block number or hash object, including canonicality. */
+    default Request<?, EthGetBlockAccessList> ethGetBlockAccessList(BlockReference block) {
+        throw new UnsupportedOperationException(
+                "EIP-1898 eth_getBlockAccessList is not implemented");
+    }
+
     /** Retrieve the EIP-7928 block access list by block number or tag. */
     default Request<?, EthGetBlockAccessList> ethGetBlockAccessList(
             DefaultBlockParameter defaultBlockParameter) {

@@ -7,6 +7,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
+- Add lightweight header RPC methods and typed EIP-1898 BAL block references with canonicality controls.
 - Estimate default ETH-transfer gas from the complete transaction so new recipients work with Glamsterdam state-gas costs; preserve explicit gas controls and estimation errors.
 - Filter instance receipt-event helpers by contract address to exclude EIP-7708 system logs and other emitters.
 

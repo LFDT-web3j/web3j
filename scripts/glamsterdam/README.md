@@ -25,7 +25,8 @@ test network, not a mainnet consensus configuration or a consensus-client confor
 The public test key is the existing `SampleKeys` fixture; it must never hold real funds.
 
 The tests exercise default and explicit-gas transfers, new/existing recipients, zero value,
-calldata mixes, contract creation, storage writes with EIP-2930 access lists, header decoding,
+calldata mixes, contract creation, storage writes with EIP-2930 access lists, lightweight header RPCs,
+EIP-1898 BAL references, header decoding,
 EIP-7708 logs and existing SHA-256 precompile calls. Post-fork tests decode client-produced
 BAL RLP, re-encode it byte-for-byte and compare its Keccak commitment with the block header.
 Besu's public `eth_getBlockAccessList` JSON is independently compared with that payload.

@@ -36,6 +36,8 @@ import org.web3j.utils.Numeric;
  * <ul>
  *   <li>eth_getBlockByHash
  *   <li>eth_getBlockByNumber
+ *   <li>eth_getHeaderByHash (header only; body fields are absent)
+ *   <li>eth_getHeaderByNumber (header only; body fields are absent)
  *   <li>eth_getUncleByBlockHashAndIndex
  *   <li>eth_getUncleByBlockNumberAndIndex
  * </ul>

@@ -162,7 +162,18 @@ It requires a node implementing the Glamsterdam BAL RPC.
 `BlockAccessList` and `BlockAccessListCodec` are in `org.web3j.crypto`;
 `EthGetBlockAccessList` is in `org.web3j.protocol.core.methods.response`.
 Retrieve by a `DefaultBlockParameter` (number or tag), or by a string containing
-a block hash, hex block number or tag. For header verification, retrieve the
+a block hash, hex block number or tag. The `BlockReference` overload accepts
+EIP-1898 objects, such as `BlockReference.byHash(hash, true)` to require a canonical
+block, or `BlockReference.byNumber(number)`. RPC errors preserve server rejection
+of missing or noncanonical references.
+
+`ethGetHeaderByHash` and `ethGetHeaderByNumber` retrieve a lightweight header on
+nodes that expose those methods. They return `EthBlock`, with header fields in
+`getBlock()` and body fields (transactions, withdrawals and uncles) absent.
+Unknown headers and the `pending` header return null; pruned history errors remain
+available through `getError()`. Optional fork fields are absent before activation.
+
+For header verification, retrieve the
 header first and request its BAL by hash so both responses refer to the same block:
 
 ```java

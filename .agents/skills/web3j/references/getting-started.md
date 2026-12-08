@@ -81,6 +81,8 @@ Recommend `core` unless the user has a specific low-level need.
 
 For EIP-7928 block access lists in the development version, use the
 [`README.md` BAL example](../../../../README.md#block-access-lists-eip-7928).
+`ethGetHeaderByHash` / `ethGetHeaderByNumber` return header-only `EthBlock` responses.
+`BlockReference.byHash(hash, true)` requests a canonical EIP-1898 BAL reference.
 `Web3j.ethGetBlockAccessList` returns `EthGetBlockAccessList`; the immutable
 `BlockAccessList` model and `BlockAccessListCodec` are in `crypto`. This API
 is not available in release 6.0.0. Keep null results, empty lists and RPC errors
