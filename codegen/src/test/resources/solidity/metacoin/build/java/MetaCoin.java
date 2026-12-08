@@ -113,6 +113,24 @@ public class MetaCoin extends Contract {
         return responses;
     }
 
+    /**
+     * Decode only logs emitted by the supplied contract address.
+     */
+    public static List<TransferEventResponse> getTransferEvents(
+            TransactionReceipt transactionReceipt, String contractAddress) {
+        List<Contract.EventValuesWithLog> valueList = staticExtractEventParametersWithLog(TRANSFER_EVENT, transactionReceipt, contractAddress);
+        ArrayList<TransferEventResponse> responses = new ArrayList<TransferEventResponse>(valueList.size());
+        for (Contract.EventValuesWithLog eventValues : valueList) {
+            TransferEventResponse typedResponse = new TransferEventResponse();
+            typedResponse.log = eventValues.getLog();
+            typedResponse._from = (String) eventValues.getIndexedValues().get(0).getValue();
+            typedResponse._to = (String) eventValues.getIndexedValues().get(1).getValue();
+            typedResponse._value = (BigInteger) eventValues.getNonIndexedValues().get(0).getValue();
+            responses.add(typedResponse);
+        }
+        return responses;
+    }
+
     public static TransferEventResponse getTransferEventFromLog(Log log) {
         Contract.EventValuesWithLog eventValues = staticExtractEventParametersWithLog(TRANSFER_EVENT, log);
         TransferEventResponse typedResponse = new TransferEventResponse();

@@ -50,6 +50,7 @@ import org.web3j.protocol.core.methods.response.EthFeeHistory;
 import org.web3j.protocol.core.methods.response.EthFilter;
 import org.web3j.protocol.core.methods.response.EthGasPrice;
 import org.web3j.protocol.core.methods.response.EthGetBalance;
+import org.web3j.protocol.core.methods.response.EthGetBlockAccessList;
 import org.web3j.protocol.core.methods.response.EthGetBlockReceipts;
 import org.web3j.protocol.core.methods.response.EthGetBlockTransactionCountByHash;
 import org.web3j.protocol.core.methods.response.EthGetBlockTransactionCountByNumber;
@@ -492,6 +493,39 @@ public class JsonRpc2_0Web3j implements Web3j {
                 Arrays.asList(defaultBlockParameter.getValue(), returnFullTransactionObjects),
                 web3jService,
                 EthBlock.class);
+    }
+
+    @Override
+    public Request<?, EthBlock> ethGetHeaderByHash(String blockHash) {
+        return new Request<>(
+                "eth_getHeaderByHash", Arrays.asList(blockHash), web3jService, EthBlock.class);
+    }
+
+    @Override
+    public Request<?, EthBlock> ethGetHeaderByNumber(DefaultBlockParameter block) {
+        return new Request<>(
+                "eth_getHeaderByNumber",
+                Arrays.asList(block.getValue()),
+                web3jService,
+                EthBlock.class);
+    }
+
+    @Override
+    public Request<?, EthGetBlockAccessList> ethGetBlockAccessList(BlockReference block) {
+        return new Request<>(
+                "eth_getBlockAccessList",
+                Arrays.asList(block),
+                web3jService,
+                EthGetBlockAccessList.class);
+    }
+
+    @Override
+    public Request<?, EthGetBlockAccessList> ethGetBlockAccessList(String blockNumberOrTagOrHash) {
+        return new Request<>(
+                "eth_getBlockAccessList",
+                Arrays.asList(blockNumberOrTagOrHash),
+                web3jService,
+                EthGetBlockAccessList.class);
     }
 
     @Override

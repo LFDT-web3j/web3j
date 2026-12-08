@@ -845,6 +845,7 @@ public abstract class Contract extends ManagedTransaction {
     protected List<EventValues> extractEventParameters(
             Event event, TransactionReceipt transactionReceipt) {
         return transactionReceipt.getLogs().stream()
+                .filter(log -> getContractAddress().equalsIgnoreCase(log.getAddress()))
                 .map(log -> extractEventParameters(event, log))
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
@@ -862,11 +863,24 @@ public abstract class Contract extends ManagedTransaction {
     protected List<EventValuesWithLog> extractEventParametersWithLog(
             Event event, TransactionReceipt transactionReceipt) {
         return transactionReceipt.getLogs().stream()
+                .filter(log -> getContractAddress().equalsIgnoreCase(log.getAddress()))
                 .map(log -> extractEventParametersWithLog(event, log))
                 .filter(Objects::nonNull)
                 .toList();
     }
 
+    /** Decode receipt events from one emitter, excluding other contracts and system ETH logs. */
+    protected static List<EventValuesWithLog> staticExtractEventParametersWithLog(
+            Event event, TransactionReceipt transactionReceipt, String contractAddress) {
+        Objects.requireNonNull(contractAddress, "contractAddress");
+        return transactionReceipt.getLogs().stream()
+                .filter(log -> contractAddress.equalsIgnoreCase(log.getAddress()))
+                .map(log -> staticExtractEventParametersWithLog(event, log))
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    /** Decode matching receipt events from all emitters. Use the address overload to scope them. */
     protected static List<EventValuesWithLog> staticExtractEventParametersWithLog(
             Event event, TransactionReceipt transactionReceipt) {
         return transactionReceipt.getLogs().stream()

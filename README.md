@@ -114,13 +114,19 @@ generate java files from Solidity contracts.
 Maven
 -----
 
+The Java examples below target the **upcoming 6.2.0 release**. These coordinates
+are not yet published; 6.1.0 remains the published Java release. Check the
+[release page](https://github.com/LFDT-web3j/web3j/releases) for availability.
+See the [6.2.0 changelog](CHANGELOG.md#620-upcoming) and
+[migration guidance](#glamsterdam-transaction-and-event-migration) before upgrading.
+
 Java:
 
 ```xml
 <dependency>
   <groupId>org.web3j</groupId>
   <artifactId>core</artifactId>
-  <version>6.1.0</version>
+  <version>6.2.0</version>
 </dependency>
 ```
 
@@ -143,7 +149,7 @@ Gradle
 Java:
 
 ```groovy
-implementation ('org.web3j:core:6.1.0')
+implementation ('org.web3j:core:6.2.0')
 ```
 
 Android:
@@ -151,6 +157,88 @@ Android:
 ```groovy
 implementation ('org.web3j:core:4.12.3-android')
 ```
+
+Block access lists (EIP-7928)
+---------------------------
+
+Web3j 6.2.0 adds `eth_getBlockAccessList`, immutable BAL models and canonical
+RLP encoding/decoding. These additions are part of the upcoming release and
+require a node/provider implementing the relevant public RPC methods.
+
+| Validated client | Transaction and header acceptance | Public BAL retrieval |
+| --- | --- | --- |
+| Geth 1.17.11 | Passed before and after the fork | Endpoint unavailable (`-32601`) |
+| Besu 26.11.3 | Passed before and after the fork | JSON result verified against BAL RLP and the header |
+
+Both clients provide independent payload/header evidence for the BAL codec.
+The Engine API driver used to obtain test payloads is test infrastructure; this
+release adds application-facing public RPC bindings. Node/provider support
+must be checked before using a new method.
+
+`BlockAccessList` and `BlockAccessListCodec` are in `org.web3j.crypto`;
+`EthGetBlockAccessList` is in `org.web3j.protocol.core.methods.response`.
+Retrieve by a `DefaultBlockParameter` (number or tag), or by a string containing
+a block hash, hex block number or tag. The `BlockReference` overload accepts
+EIP-1898 objects, such as `BlockReference.byHash(hash, true)` to require a canonical
+block, or `BlockReference.byNumber(number)`. RPC errors preserve server rejection
+of missing or noncanonical references.
+
+`ethGetHeaderByHash` and `ethGetHeaderByNumber` retrieve a lightweight header on
+nodes that expose those methods. They return `EthBlock`, with header fields in
+`getBlock()` and body fields (transactions, withdrawals and uncles) absent.
+Unknown headers and the `pending` header return null; pruned history errors remain
+available through `getError()`. Optional fork fields are absent before activation.
+
+For header verification, retrieve the header first and request its BAL by hash
+so both responses refer to the same block:
+
+```java
+EthBlock blockResponse =
+        web3j.ethGetBlockByNumber(DefaultBlockParameterName.FINALIZED, false).send();
+if (blockResponse.hasError()) {
+    throw new IllegalStateException(blockResponse.getError().getMessage());
+}
+EthBlock.Block block = blockResponse.getBlock();
+if (block == null) {
+    throw new IllegalStateException("Block unavailable");
+}
+EthGetBlockAccessList response = web3j.ethGetBlockAccessList(block.getHash()).send();
+if (response.hasError()) {
+    throw new IllegalStateException(response.getError().getMessage());
+}
+BlockAccessList bal = response.getBlockAccessList()
+        .orElseThrow(() -> new IllegalStateException("BAL unavailable"));
+byte[] rlp = BlockAccessListCodec.encode(bal);
+BlockAccessList decoded = BlockAccessListCodec.decode(rlp);
+if (block.getBlockAccessListHash() == null
+        || !BlockAccessListCodec.matchesHash(decoded, block.getBlockAccessListHash())) {
+    throw new IllegalStateException("BAL does not match the header commitment");
+}
+```
+
+An empty JSON array is a present, empty BAL. A null result means an unknown block
+or the pending tag. RPC errors remain available through `getError()`, including
+`-32001` for pre-fork blocks and `4444` for pruned BAL history.
+
+The models preserve all unsigned values: indices use `long`, while storage keys,
+storage values, balances and nonces use `BigInteger`. Addresses and code are
+0x-prefixed hex strings. Lists are immutable and must already be in canonical
+order; constructors reject duplicates and invalid widths rather than sorting or
+truncating data. RLP uses minimal unsigned integers, including storage keys and
+values that JSON-RPC represents as padded 32-byte strings.
+
+The codec validates representation and ordering. It does not validate execution
+semantics, indices against the transaction count, or the BAL item limit against
+block gas. Matching a hash only proves agreement with the supplied header.
+Independent Geth and Besu payload/header fixtures are included in the unit suite;
+the dedicated live-client workflow also exercises RPC interoperability and gas behavior.
+
+Upgrade scope follows [Forkcast](https://forkcast.org/upgrade/glamsterdam/).
+The implementation baseline is
+[EIP-7928 at b9754cc](https://github.com/ethereum/EIPs/blob/b9754cca306b4e6bd6e6b4040d4514964cea5f9b/EIPS/eip-7928.md)
+and [execution-apis at ea956d3](https://github.com/ethereum/execution-apis/blob/ea956d3f4e433b6896d5d7b23fd0e6f96aef424c/src/eth/block.yaml).
+The codec tests include a hand-derived RLP fixture using inputs from
+[execution-specs at 1689800](https://github.com/ethereum/execution-specs/blob/16898000911c1e3caa57be08509536c10ae92d3e/packages/testing/src/execution_testing/test_types/tests/test_block_access_list_serialization.py).
 
 Build instructions
 ------------------
@@ -290,3 +378,23 @@ Commercial support and training is available from
 License
 ------
 Apache 2.0
+
+### Glamsterdam transaction and event migration
+
+In 6.2.0, default `Transfer.sendFunds` calls obtain a gas limit from `eth_estimateGas` using the
+resolved recipient, sender, value and gas price. A value transfer to a new account can require
+more than 21,000 gas after Glamsterdam. Estimation errors are surfaced without broadcasting;
+the explicit gas-price/gas-limit overload continues to use the supplied limit. Providers must
+support estimation for the default path. `Transfer.GAS_LIMIT` remains the historical 21,000
+constant for source compatibility, not a universal recommendation.
+
+EIP-7708 native ETH transfer logs share the ERC-20 `Transfer` event signature. Instance receipt
+helpers now decode logs only from the loaded contract address. Newly generated static
+`get…Events(receipt, contractAddress)` overloads provide the same filter. Use that overload
+when handling a specific token, or regenerate wrappers and pass its address. Existing static
+`get…Events(receipt)` methods retain their all-emitter behavior for compatibility.
+
+[Reproducible client acceptance tests](scripts/glamsterdam/README.md) cover pinned Geth and
+Besu clients before and after the fork. Compatibility is assessed against the pinned schemas;
+a supporting node performs protocol execution and consensus. See the release status above
+for publication availability; the tests cover the documented specification baseline.

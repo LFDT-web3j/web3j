@@ -16,6 +16,23 @@ class TestClass {
     return responses;
   }
 
+  /**
+   * Decode only logs emitted by the supplied contract address.
+   */
+  public static java.util.List<TransferEventResponse> getTransferEvents(
+      org.web3j.protocol.core.methods.response.TransactionReceipt transactionReceipt,
+      java.lang.String contractAddress) {
+    java.util.List<org.web3j.tx.Contract.EventValuesWithLog> valueList = staticExtractEventParametersWithLog(TRANSFER_EVENT, transactionReceipt, contractAddress);
+    java.util.ArrayList<TransferEventResponse> responses = new java.util.ArrayList<TransferEventResponse>(valueList.size());
+    for (org.web3j.tx.Contract.EventValuesWithLog eventValues : valueList) {
+      TransferEventResponse typedResponse = new TransferEventResponse();
+      typedResponse.log = eventValues.getLog();
+      typedResponse.array = (org.web3j.abi.datatypes.generated.Bytes32) eventValues.getIndexedValues().get(0);
+      responses.add(typedResponse);
+    }
+    return responses;
+  }
+
   public static TransferEventResponse getTransferEventFromLog(
       org.web3j.protocol.core.methods.response.Log log) {
     org.web3j.tx.Contract.EventValuesWithLog eventValues = staticExtractEventParametersWithLog(TRANSFER_EVENT, log);

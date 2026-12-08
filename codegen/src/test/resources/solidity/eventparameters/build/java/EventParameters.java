@@ -89,6 +89,25 @@ public class EventParameters extends Contract {
         return responses;
     }
 
+    /**
+     * Decode only logs emitted by the supplied contract address.
+     */
+    public static List<TestEventEventResponse> getTestEventEvents(
+            TransactionReceipt transactionReceipt, String contractAddress) {
+        List<Contract.EventValuesWithLog> valueList = staticExtractEventParametersWithLog(TESTEVENT_EVENT, transactionReceipt, contractAddress);
+        ArrayList<TestEventEventResponse> responses = new ArrayList<TestEventEventResponse>(valueList.size());
+        for (Contract.EventValuesWithLog eventValues : valueList) {
+            TestEventEventResponse typedResponse = new TestEventEventResponse();
+            typedResponse.log = eventValues.getLog();
+            typedResponse._contractNumber = (BigInteger) eventValues.getIndexedValues().get(0).getValue();
+            typedResponse.param1 = (byte[]) eventValues.getIndexedValues().get(1).getValue();
+            typedResponse.param2 = (String) eventValues.getNonIndexedValues().get(0).getValue();
+            typedResponse.param3 = (String) eventValues.getNonIndexedValues().get(1).getValue();
+            responses.add(typedResponse);
+        }
+        return responses;
+    }
+
     public static TestEventEventResponse getTestEventEventFromLog(Log log) {
         Contract.EventValuesWithLog eventValues = staticExtractEventParametersWithLog(TESTEVENT_EVENT, log);
         TestEventEventResponse typedResponse = new TestEventEventResponse();

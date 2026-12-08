@@ -19,6 +19,8 @@ import org.junit.jupiter.api.Test;
 
 import org.web3j.crypto.Credentials;
 import org.web3j.crypto.SampleKeys;
+import org.web3j.protocol.core.Request;
+import org.web3j.protocol.core.methods.response.EthEstimateGas;
 import org.web3j.protocol.core.methods.response.TransactionReceipt;
 import org.web3j.utils.Convert;
 
@@ -34,6 +36,12 @@ class TransferTest extends ManagedTransactionTester {
     public void setUp() throws Exception {
         super.setUp();
         transactionReceipt = prepareTransfer();
+        EthEstimateGas estimate = new EthEstimateGas();
+        estimate.setResult("0x5208");
+        Request request = org.mockito.Mockito.mock(Request.class);
+        org.mockito.Mockito.when(request.send()).thenReturn(estimate);
+        org.mockito.Mockito.when(web3j.ethEstimateGas(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(request);
     }
 
     @Test
