@@ -114,13 +114,19 @@ generate java files from Solidity contracts.
 Maven
 -----
 
+The Java examples below target the **upcoming 6.2.0 release**. These coordinates
+are not yet published; 6.1.0 remains the published Java release. Check the
+[release page](https://github.com/LFDT-web3j/web3j/releases) for availability.
+See the [6.2.0 changelog](CHANGELOG.md#620-upcoming) and
+[migration guidance](#glamsterdam-transaction-and-event-migration) before upgrading.
+
 Java:
 
 ```xml
 <dependency>
   <groupId>org.web3j</groupId>
   <artifactId>core</artifactId>
-  <version>6.1.0</version>
+  <version>6.2.0</version>
 </dependency>
 ```
 
@@ -143,7 +149,7 @@ Gradle
 Java:
 
 ```groovy
-implementation ('org.web3j:core:6.1.0')
+implementation ('org.web3j:core:6.2.0')
 ```
 
 Android:
@@ -155,9 +161,19 @@ implementation ('org.web3j:core:4.12.3-android')
 Block access lists (EIP-7928)
 ---------------------------
 
-The development version adds `eth_getBlockAccessList`, immutable BAL models and
-canonical RLP encoding/decoding. This API is not in the published 6.1.0 release.
-It requires a node implementing the Glamsterdam BAL RPC.
+Web3j 6.2.0 adds `eth_getBlockAccessList`, immutable BAL models and canonical
+RLP encoding/decoding. These additions are part of the upcoming release and
+require a node/provider implementing the relevant public RPC methods.
+
+| Validated client | Transaction and header acceptance | Public BAL retrieval |
+| --- | --- | --- |
+| Geth 1.17.11 | Passed before and after the fork | Endpoint unavailable (`-32601`) |
+| Besu 26.11.3 | Passed before and after the fork | JSON result verified against BAL RLP and the header |
+
+Both clients provide independent payload/header evidence for the BAL codec.
+The Engine API driver used to obtain test payloads is test infrastructure; this
+release adds application-facing public RPC bindings. Node/provider support
+must be checked before using a new method.
 
 `BlockAccessList` and `BlockAccessListCodec` are in `org.web3j.crypto`;
 `EthGetBlockAccessList` is in `org.web3j.protocol.core.methods.response`.
@@ -173,8 +189,8 @@ nodes that expose those methods. They return `EthBlock`, with header fields in
 Unknown headers and the `pending` header return null; pruned history errors remain
 available through `getError()`. Optional fork fields are absent before activation.
 
-For header verification, retrieve the
-header first and request its BAL by hash so both responses refer to the same block:
+For header verification, retrieve the header first and request its BAL by hash
+so both responses refer to the same block:
 
 ```java
 EthBlock blockResponse =
@@ -365,7 +381,7 @@ Apache 2.0
 
 ### Glamsterdam transaction and event migration
 
-Default `Transfer.sendFunds` calls now obtain a gas limit from `eth_estimateGas` using the
+In 6.2.0, default `Transfer.sendFunds` calls obtain a gas limit from `eth_estimateGas` using the
 resolved recipient, sender, value and gas price. A value transfer to a new account can require
 more than 21,000 gas after Glamsterdam. Estimation errors are surfaced without broadcasting;
 the explicit gas-price/gas-limit overload continues to use the supplied limit. Providers must
@@ -380,4 +396,5 @@ when handling a specific token, or regenerate wrappers and pass its address. Exi
 
 [Reproducible client acceptance tests](scripts/glamsterdam/README.md) cover pinned Geth and
 Besu clients before and after the fork. Compatibility is assessed against the pinned schemas;
-these changes alone do not certify a future specification revision or a published release.
+a supporting node performs protocol execution and consensus. See the release status above
+for publication availability; the tests cover the documented specification baseline.

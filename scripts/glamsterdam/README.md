@@ -1,5 +1,9 @@
 # Glamsterdam SDK acceptance
 
+This is the application SDK acceptance baseline for the upcoming Web3j 6.2.0 release.
+The repository uses `6.2.0-SNAPSHOT` during development; release rehearsal artifacts
+have their own coordinates and do not establish public 6.2.0 availability.
+
 Run with Java 21, Python 3 and Docker:
 
 ```sh

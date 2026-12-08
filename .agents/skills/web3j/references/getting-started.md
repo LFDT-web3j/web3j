@@ -42,26 +42,30 @@ If the user asks how to install the CLI first, point them to the official Web3j 
 
 The main dependency for standard JVM usage is `org.web3j:core`.
 
+The following coordinates target the upcoming 6.2.0 release. They are not yet
+published; use 6.1.0 when a currently published dependency is required. Follow the
+repo `README.md` and GitHub release page for publication status.
+
 Example Maven dependency from the repo `README.md`:
 
 ```xml
 <dependency>
   <groupId>org.web3j</groupId>
   <artifactId>core</artifactId>
-  <version>5.0.3</version>
+  <version>6.2.0</version>
 </dependency>
 ```
 
 Example Gradle dependency from the repo `README.md`:
 
 ```groovy
-implementation('org.web3j:core:5.0.3')
+implementation('org.web3j:core:6.2.0')
 ```
 
 Important:
 
 - The repo currently documents Java 21 for current Java binaries.
-- This repo itself is at `5.0.3-SNAPSHOT`, so if the user needs a released version, prefer the published coordinates from the docs or `README.md` rather than guessing from local snapshot state.
+- The development version is `6.2.0-SNAPSHOT`. The release workflow supplies the final version separately; a snapshot or prepared PR does not establish published availability.
 - If the user is asking for OpenAPI server generation rather than a normal JVM app dependency, route them to `references/web3j-openapi.md`.
 
 ## Module guidance
@@ -79,14 +83,17 @@ Recommend `core` unless the user has a specific low-level need.
 
 ## Minimal library usage pattern
 
-For EIP-7928 block access lists in the development version, use the
+For EIP-7928 block access lists introduced in 6.2.0, use the
 [`README.md` BAL example](../../../../README.md#block-access-lists-eip-7928).
 `ethGetHeaderByHash` / `ethGetHeaderByNumber` return header-only `EthBlock` responses.
 `BlockReference.byHash(hash, true)` requests a canonical EIP-1898 BAL reference.
 `Web3j.ethGetBlockAccessList` returns `EthGetBlockAccessList`; the immutable
 `BlockAccessList` model and `BlockAccessListCodec` are in `crypto`. This API
-is not available in release 6.0.0. Keep null results, empty lists and RPC errors
+is not available in release 6.1.0. Keep null results, empty lists and RPC errors
 distinct, and retrieve by block hash when checking a header commitment.
+Besu 26.11.3 supports public BAL retrieval; Geth 1.17.11 does not expose that
+endpoint. Check node/provider support and the pinned client acceptance evidence
+before claiming interoperability.
 
 For a basic Java integration, the common flow is:
 

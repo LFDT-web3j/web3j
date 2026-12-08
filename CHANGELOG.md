@@ -3,27 +3,35 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
-# [6.1.1]() (Upcoming)
+# 6.2.0 (Upcoming)
+
+### Features
+
+- Add EIP-7928 block access list models, canonical RLP encoding/decoding, Keccak commitment verification and typed `eth_getBlockAccessList` requests/responses. This builds on the header fields contributed in [#2314](https://github.com/LFDT-web3j/web3j/pull/2314). [#2343](https://github.com/LFDT-web3j/web3j/pull/2343)
+- Add `ethGetHeaderByHash` and `ethGetHeaderByNumber`, plus typed EIP-1898 BAL block references with optional canonicality requirements. [#2343](https://github.com/LFDT-web3j/web3j/pull/2343)
+- Generate address-filtered static receipt-event overloads and add reproducible Geth/Besu compatibility checks before and after Glamsterdam. [#2343](https://github.com/LFDT-web3j/web3j/pull/2343)
+- Make `Web3jService` AutoCloseable and provide default `close()` on `Web3j`. [#2266](https://github.com/LFDT-web3j/web3j/pull/2266)
 
 ### Bug Fixes
 
-- Add lightweight header RPC methods and typed EIP-1898 BAL block references with canonicality controls.
-- Estimate default ETH-transfer gas from the complete transaction so new recipients work with Glamsterdam state-gas costs; preserve explicit gas controls and estimation errors.
-- Filter instance receipt-event helpers by contract address to exclude EIP-7708 system logs and other emitters.
+- Estimate default ETH-transfer gas from the complete transaction so new recipients work with Glamsterdam state-gas costs; preserve explicit gas controls and estimation errors. [#2343](https://github.com/LFDT-web3j/web3j/pull/2343)
+- Filter instance receipt-event helpers by contract address to exclude EIP-7708 native ETH logs and other emitters. [#2343](https://github.com/LFDT-web3j/web3j/pull/2343)
+- Fix integration test issues on Docker Engine 29 by upgrading Testcontainers to 1.21.4 and correcting `-Pintegration-tests=false` to properly disable tests. [#2327](https://github.com/LFDT-web3j/web3j/pull/2327)
 
-- Fix integration test issues on Docker Engine 29 by upgrading Testcontainers to 1.21.4 and correcting `-Pintegration-tests=false` to properly disable tests [#2327](https://github.com/LFDT-web3j/web3j/pull/2327)
-### Features
+### Migration notes
 
-- Add EIP-7928 block access list models, canonical RLP/Keccak commitments and typed `eth_getBlockAccessList` requests/responses, building on the header fields from #2314.
-- Generate address-filtered static receipt-event overloads and add isolated Geth/Besu compatibility checks before and after Glamsterdam.
+- Default `Transfer.sendFunds` now requires node gas estimation. Estimation failures are returned without broadcasting a transaction. Explicit gas-price/gas-limit overloads remain available; 21,000 is not a universal gas limit for new recipients after Glamsterdam.
+- Instance receipt helpers return only the loaded contract's events. Regenerate wrappers to use `get…Events(receipt, contractAddress)` for token-specific static extraction. Existing static helpers retain their all-emitter behavior.
+- Java 21 or newer is required. See the [6.2.0 migration guidance](README.md#glamsterdam-transaction-and-event-migration) and [BAL usage](README.md#block-access-lists-eip-7928).
 
-- Make `Web3jService` AutoCloseable and provide default `close()` on `Web3j` [#2266](https://github.com/LFDT-web3j/web3j/pull/2266)
+### Compatibility
 
-### BREAKING CHANGES
+- The application SDK is tested against pinned Geth 1.17.11 and Besu 26.11.3 under Amsterdam and pre-fork Osaka configurations. Public BAL retrieval is supported by the tested Besu version; Geth 1.17.11 returns `-32601` for that endpoint. Both clients supply independent BAL payload/header evidence and pass the header/transaction acceptance checks.
+- Compatibility follows the pinned specifications documented in the [acceptance harness](scripts/glamsterdam/README.md). Consensus, validator and builder operations remain node responsibilities; the Engine API driver is test infrastructure.
 
-- Default `Transfer.sendFunds` requires node gas estimation; instance receipt helpers now return only the loaded contract's events. Existing static receipt helpers retain all-emitter behavior. See README migration guidance.
+### Maintenance
 
-- Move George Tebrean from Active Maintainers to Emeritus Maintainers [#2341](https://github.com/LFDT-web3j/web3j/pull/2341)
+- Move George Tebrean from Active Maintainers to Emeritus Maintainers. [#2341](https://github.com/LFDT-web3j/web3j/pull/2341)
 
 # [6.1.0](https://github.com/LFDT-web3j/web3j/releases/tag/v6.1.0) (2026-10-23)
 
