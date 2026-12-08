@@ -2061,6 +2061,16 @@ public class SolidityFunctionWrapper extends Generator {
             String functionName,
             List<NamedTypeName> indexedParameters,
             List<NamedTypeName> nonIndexedParameters) {
+        return buildEventTransactionReceiptFunction(
+                responseClassName, functionName, indexedParameters, nonIndexedParameters, false);
+    }
+
+    private MethodSpec buildEventTransactionReceiptFunction(
+            String responseClassName,
+            String functionName,
+            List<NamedTypeName> indexedParameters,
+            List<NamedTypeName> nonIndexedParameters,
+            boolean filterByAddress) {
 
         ParameterizedTypeName parameterizedTypeName =
                 ParameterizedTypeName.get(
@@ -2074,12 +2084,18 @@ public class SolidityFunctionWrapper extends Generator {
                         .addParameter(TransactionReceipt.class, "transactionReceipt")
                         .returns(parameterizedTypeName);
 
+        if (filterByAddress) {
+            transactionMethodBuilder
+                    .addParameter(String.class, "contractAddress")
+                    .addJavadoc("Decode only logs emitted by the supplied contract address.\n");
+        }
         transactionMethodBuilder
                 .addStatement(
                         "$T valueList = staticExtractEventParametersWithLog("
                                 + buildEventDefinitionName(functionName)
                                 + ", "
-                                + "transactionReceipt)",
+                                + "transactionReceipt"
+                                + (filterByAddress ? ", contractAddress)" : ")"),
                         ParameterizedTypeName.get(List.class, Contract.EventValuesWithLog.class))
                 .addStatement(
                         "$1T responses = new $1T(valueList.size())",
@@ -2174,6 +2190,13 @@ public class SolidityFunctionWrapper extends Generator {
         methods.add(
                 buildEventTransactionReceiptFunction(
                         responseClassName, functionName, indexedParameters, nonIndexedParameters));
+        methods.add(
+                buildEventTransactionReceiptFunction(
+                        responseClassName,
+                        functionName,
+                        indexedParameters,
+                        nonIndexedParameters,
+                        true));
         methods.add(
                 buildEventLogFunction(
                         responseClassName, functionName, indexedParameters, nonIndexedParameters));

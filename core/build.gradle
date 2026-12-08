@@ -90,3 +90,27 @@ classes { dependsOn("createProperties") }
 configurations { testArtifacts.extendsFrom testRuntime }
 
 artifacts { testArtifacts testsJar }
+
+// Explicit live-client acceptance; never runs as part of the ordinary unit-test task.
+sourceSets {
+    glamsterdamTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+configurations {
+    glamsterdamTestImplementation.extendsFrom testImplementation
+    glamsterdamTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+tasks.register('glamsterdamTest', Test) {
+    description = 'Verify SDK compatibility against an isolated Glamsterdam/Osaka client'
+    group = 'verification'
+    testClassesDirs = sourceSets.glamsterdamTest.output.classesDirs
+    classpath = sourceSets.glamsterdamTest.runtimeClasspath
+    systemProperty 'glamsterdam.rpc', providers.gradleProperty('glamsterdamRpc').getOrElse('http://127.0.0.1:8545')
+    systemProperty 'glamsterdam.payloads', providers.gradleProperty('glamsterdamPayloads').getOrElse('')
+    systemProperty 'glamsterdam.client', providers.gradleProperty('glamsterdamClient').getOrElse('geth')
+    systemProperty 'glamsterdam.fork', providers.gradleProperty('glamsterdamFork').getOrElse('amsterdam')
+    testLogging { events 'passed', 'failed', 'skipped'; showStandardStreams = true }
+    outputs.upToDateWhen { false }
+}

@@ -38,6 +38,7 @@ import org.web3j.protocol.core.methods.response.EthFeeHistory;
 import org.web3j.protocol.core.methods.response.EthFilter;
 import org.web3j.protocol.core.methods.response.EthGasPrice;
 import org.web3j.protocol.core.methods.response.EthGetBalance;
+import org.web3j.protocol.core.methods.response.EthGetBlockAccessList;
 import org.web3j.protocol.core.methods.response.EthGetBlockReceipts;
 import org.web3j.protocol.core.methods.response.EthGetBlockTransactionCountByHash;
 import org.web3j.protocol.core.methods.response.EthGetBlockTransactionCountByNumber;
@@ -193,6 +194,20 @@ public interface Ethereum {
 
     Request<?, EthBlock> ethGetBlockByNumber(
             DefaultBlockParameter defaultBlockParameter, boolean returnFullTransactionObjects);
+
+    /** Retrieve the EIP-7928 block access list by block number or tag. */
+    default Request<?, EthGetBlockAccessList> ethGetBlockAccessList(
+            DefaultBlockParameter defaultBlockParameter) {
+        return ethGetBlockAccessList(defaultBlockParameter.getValue());
+    }
+
+    /**
+     * Retrieve the EIP-7928 block access list using a block hash, hex block number or tag. The
+     * default preserves compatibility with third-party Ethereum implementations.
+     */
+    default Request<?, EthGetBlockAccessList> ethGetBlockAccessList(String blockNumberOrTagOrHash) {
+        throw new UnsupportedOperationException("eth_getBlockAccessList is not implemented");
+    }
 
     Request<?, EthTransaction> ethGetTransactionByHash(String transactionHash);
 

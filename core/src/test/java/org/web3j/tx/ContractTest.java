@@ -421,6 +421,7 @@ class ContractTest extends ManagedTransactionTester {
     void testProcessEvent() {
         TransactionReceipt transactionReceipt = new TransactionReceipt();
         Log log = new Log();
+        log.setAddress(ADDRESS);
         log.setTopics(
                 Arrays.asList(
                         // encoded function
@@ -633,7 +634,7 @@ class ContractTest extends ManagedTransactionTester {
                                 "0x0",
                                 "0x0",
                                 "0",
-                                "0x" + logIndex,
+                                ADDRESS,
                                 "",
                                 "",
                                 singletonList(EventEncoder.encode(event)));

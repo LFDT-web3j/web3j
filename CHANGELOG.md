@@ -7,12 +7,20 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
+- Estimate default ETH-transfer gas from the complete transaction so new recipients work with Glamsterdam state-gas costs; preserve explicit gas controls and estimation errors.
+- Filter instance receipt-event helpers by contract address to exclude EIP-7708 system logs and other emitters.
+
 - Fix integration test issues on Docker Engine 29 by upgrading Testcontainers to 1.21.4 and correcting `-Pintegration-tests=false` to properly disable tests [#2327](https://github.com/LFDT-web3j/web3j/pull/2327)
 ### Features
+
+- Add EIP-7928 block access list models, canonical RLP/Keccak commitments and typed `eth_getBlockAccessList` requests/responses, building on the header fields from #2314.
+- Generate address-filtered static receipt-event overloads and add isolated Geth/Besu compatibility checks before and after Glamsterdam.
 
 - Make `Web3jService` AutoCloseable and provide default `close()` on `Web3j` [#2266](https://github.com/LFDT-web3j/web3j/pull/2266)
 
 ### BREAKING CHANGES
+
+- Default `Transfer.sendFunds` requires node gas estimation; instance receipt helpers now return only the loaded contract's events. Existing static receipt helpers retain all-emitter behavior. See README migration guidance.
 
 - Move George Tebrean from Active Maintainers to Emeritus Maintainers [#2341](https://github.com/LFDT-web3j/web3j/pull/2341)
 

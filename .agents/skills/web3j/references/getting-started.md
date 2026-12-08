@@ -79,6 +79,13 @@ Recommend `core` unless the user has a specific low-level need.
 
 ## Minimal library usage pattern
 
+For EIP-7928 block access lists in the development version, use the
+[`README.md` BAL example](../../../../README.md#block-access-lists-eip-7928).
+`Web3j.ethGetBlockAccessList` returns `EthGetBlockAccessList`; the immutable
+`BlockAccessList` model and `BlockAccessListCodec` are in `crypto`. This API
+is not available in release 6.0.0. Keep null results, empty lists and RPC errors
+distinct, and retrieve by block hash when checking a header commitment.
+
 For a basic Java integration, the common flow is:
 
 1. Create a `Web3j` client
@@ -128,3 +135,12 @@ Give this structure:
 4. Use JSON-RPC directly or generate contract wrappers
 
 Point contract questions to `references/smart-contracts.md`.
+
+## Glamsterdam migration
+
+Use default `Transfer.sendFunds` to estimate the intended transaction; do not recommend a
+fixed 21,000 gas limit for all transfers. The explicit-gas overload remains available.
+For token receipt events, prefer the address-filtered `get…Events(receipt, contractAddress)`
+overload in regenerated wrappers. The original static overload examines all emitters,
+including native ETH transfer logs with the same event signature. See the repository README
+and `scripts/glamsterdam/README.md` for supported schemas and reproducible client checks.
