@@ -16,11 +16,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import io.reactivex.Flowable;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 
@@ -84,12 +88,15 @@ public abstract class Service implements Web3jService {
                                 ? new String(responseBytes, StandardCharsets.UTF_8)
                                 : null;
                 ArrayNode nodes = (ArrayNode) objectMapper.readTree(responseBytes);
-                List<Response<?>> responses = new ArrayList<>(nodes.size());
+                List<JsonNode> responseNodes =
+                        alignResponsesById(batchRequest.getRequests(), nodes);
+                List<Response<?>> responses = new ArrayList<>(responseNodes.size());
 
-                for (int i = 0; i < nodes.size(); i++) {
+                for (int i = 0; i < responseNodes.size(); i++) {
                     Request<?, ? extends Response<?>> request = batchRequest.getRequests().get(i);
                     Response<?> response =
-                            objectMapper.treeToValue(nodes.get(i), request.getResponseType());
+                            objectMapper.treeToValue(
+                                    responseNodes.get(i), request.getResponseType());
                     if (rawResponse != null) {
                         response.setRawResponse(rawResponse);
                     }
@@ -101,6 +108,45 @@ public abstract class Service implements Web3jService {
                 return null;
             }
         }
+    }
+
+    /**
+     * Orders the response nodes of a batch so that they line up with the requests, using the
+     * JSON-RPC id of each response. A node may return batch responses in any order, so matching by
+     * position alone can pair a response with the wrong request. If the ids cannot be matched one
+     * to one (for example a missing, duplicate or unknown id), the responses are kept in the order
+     * they were received.
+     */
+    private static List<JsonNode> alignResponsesById(
+            List<Request<?, ? extends Response<?>>> requests, ArrayNode nodes) {
+        List<JsonNode> inReceivedOrder = new ArrayList<>(nodes.size());
+        for (int i = 0; i < nodes.size(); i++) {
+            inReceivedOrder.add(nodes.get(i));
+        }
+        if (nodes.size() != requests.size()) {
+            return inReceivedOrder;
+        }
+
+        Map<Long, Integer> indexById = new HashMap<>();
+        for (int i = 0; i < requests.size(); i++) {
+            if (indexById.put(requests.get(i).getId(), i) != null) {
+                return inReceivedOrder;
+            }
+        }
+
+        JsonNode[] aligned = new JsonNode[requests.size()];
+        for (int i = 0; i < nodes.size(); i++) {
+            JsonNode idNode = nodes.get(i).get("id");
+            if (idNode == null || !idNode.isIntegralNumber()) {
+                return inReceivedOrder;
+            }
+            Integer index = indexById.get(idNode.longValue());
+            if (index == null || aligned[index] != null) {
+                return inReceivedOrder;
+            }
+            aligned[index] = nodes.get(i);
+        }
+        return Arrays.asList(aligned);
     }
 
     @Override
