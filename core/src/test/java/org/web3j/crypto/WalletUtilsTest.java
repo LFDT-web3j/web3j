@@ -126,7 +126,7 @@ class WalletUtilsTest {
                                                 "/keyfiles/"
                                                         + "UTC--2016-11-03T05-55-06."
                                                         + "340672473Z--ef678007d18427e6022059dbc264f27507cd1ffc")
-                                        .getFile()));
+                                        .toURI()));
 
         assertEquals(credentials, (CREDENTIALS));
     }
@@ -136,12 +136,14 @@ class WalletUtilsTest {
         Credentials credentials =
                 WalletUtils.loadCredentials(
                         PASSWORD,
-                        WalletUtilsTest.class
-                                .getResource(
-                                        "/keyfiles/"
-                                                + "UTC--2016-11-03T05-55-06."
-                                                + "340672473Z--ef678007d18427e6022059dbc264f27507cd1ffc")
-                                .getFile());
+                        new File(
+                                        WalletUtilsTest.class
+                                                .getResource(
+                                                        "/keyfiles/"
+                                                                + "UTC--2016-11-03T05-55-06."
+                                                                + "340672473Z--ef678007d18427e6022059dbc264f27507cd1ffc")
+                                                .toURI())
+                                .getAbsolutePath());
 
         assertEquals(credentials, (CREDENTIALS));
     }
@@ -158,7 +160,7 @@ class WalletUtilsTest {
                                                 "/keyfiles/"
                                                         + "UTC--2016-11-03T07-47-45."
                                                         + "988Z--4f9c1a1efaa7d81ba1cabf07f2c3a5ac5cf4f818")
-                                        .getFile()));
+                                        .toURI()));
 
         assertEquals(
                 credentials,
