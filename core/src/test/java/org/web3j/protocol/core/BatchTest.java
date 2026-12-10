@@ -93,4 +93,34 @@ class BatchTest extends BatchTester {
         NetVersion netVersion = (NetVersion) response.getResponses().get(2);
         assertEquals("59", netVersion.getNetVersion());
     }
+
+    @Test
+    void testBatchResponseOutOfOrderIsMatchedById() throws Exception {
+        Request<?, Web3ClientVersion> clientVersion = web3j.web3ClientVersion();
+        clientVersion.setId(1);
+        Request<?, Web3Sha3> sha3 = web3j.web3Sha3("0x68656c6c6f20776f726c64");
+        sha3.setId(2);
+        Request<?, NetVersion> netVersion = web3j.netVersion();
+        netVersion.setId(3);
+
+        buildResponse(
+                "["
+                        + "{\"id\":3,\"jsonrpc\":\"2.0\",\"result\":\"59\"},"
+                        + "{\"id\":1,\"jsonrpc\":\"2.0\","
+                        + "\"result\":\"Mist/v0.9.3/darwin/go1.4.1\"},"
+                        + "{\"id\":2,\"jsonrpc\":\"2.0\",\"result\":"
+                        + "\"0x47173285a8d7341e5e972fc677286384f802f8ef42a5ec5f03bbfa254cb01fad\"}"
+                        + "]");
+
+        BatchResponse response =
+                web3j.newBatch().add(clientVersion).add(sha3).add(netVersion).send();
+
+        assertEquals(
+                "Mist/v0.9.3/darwin/go1.4.1",
+                ((Web3ClientVersion) response.getResponses().get(0)).getWeb3ClientVersion());
+        assertEquals(
+                "0x47173285a8d7341e5e972fc677286384f802f8ef42a5ec5f03bbfa254cb01fad",
+                ((Web3Sha3) response.getResponses().get(1)).getResult());
+        assertEquals("59", ((NetVersion) response.getResponses().get(2)).getNetVersion());
+    }
 }
