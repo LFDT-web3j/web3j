@@ -19,6 +19,7 @@ import java.math.BigInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
@@ -111,17 +112,41 @@ class TransferEstimationTest extends ManagedTransactionTester {
     }
 
     @Test
-    void preservesNullResolvedRecipientForEstimation() throws Exception {
+    void rejectsNullResolvedRecipientBeforeEstimatingOrSending() throws Exception {
         when(transfer.ensResolver.resolve(ADDRESS)).thenReturn(null);
-        estimate("0x5208");
+        estimate("0xcf08");
 
-        transfer.sendFunds(ADDRESS, BigDecimal.ONE, Convert.Unit.WEI).send();
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> transfer.sendFunds(ADDRESS, BigDecimal.ONE, Convert.Unit.WEI).send());
 
-        ArgumentCaptor<Transaction> capture = ArgumentCaptor.forClass(Transaction.class);
-        verify(web3j).ethEstimateGas(capture.capture());
-        assertNull(capture.getValue().getTo());
-        verify(manager)
-                .executeTransaction(PRICE, BigInteger.valueOf(21000), null, "", BigInteger.ONE);
+        verify(web3j, never()).ethEstimateGas(any());
+        verifyNoInteractions(estimateRequest, manager);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "\t", ".", " . "})
+    void rejectsMissingRecipientsWithEstimatedOrExplicitGas(String recipient) throws Exception {
+        transfer.ensResolver = new EnsResolver(web3j);
+        estimate("0xcf08");
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> transfer.sendFunds(recipient, BigDecimal.ONE, Convert.Unit.WEI).send());
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        transfer.sendFunds(
+                                        recipient,
+                                        BigDecimal.ONE,
+                                        Convert.Unit.WEI,
+                                        PRICE,
+                                        BigInteger.valueOf(100000))
+                                .send());
+
+        verify(web3j, never()).ethEstimateGas(any());
+        verifyNoInteractions(estimateRequest, manager);
     }
 
     @Test

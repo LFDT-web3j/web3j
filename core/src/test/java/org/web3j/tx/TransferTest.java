@@ -13,19 +13,30 @@
 package org.web3j.tx;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.web3j.crypto.Credentials;
 import org.web3j.crypto.SampleKeys;
 import org.web3j.protocol.core.Request;
+import org.web3j.protocol.core.methods.response.EthChainId;
 import org.web3j.protocol.core.methods.response.EthEstimateGas;
 import org.web3j.protocol.core.methods.response.TransactionReceipt;
 import org.web3j.utils.Convert;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class TransferTest extends ManagedTransactionTester {
 
@@ -62,6 +73,35 @@ class TransferTest extends ManagedTransactionTester {
                                 ADDRESS,
                                 new BigDecimal(0.1),
                                 Convert.Unit.WEI));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "\t", ".", " . "})
+    @SuppressWarnings("unchecked")
+    void rejectsMissingEip1559RecipientsBeforeSubmission(String recipient) throws Exception {
+        EthChainId chainId = new EthChainId();
+        chainId.setResult("0x1");
+        Request chainIdRequest = mock(Request.class);
+        when(chainIdRequest.send()).thenReturn(chainId);
+        when(web3j.ethChainId()).thenReturn(chainIdRequest);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        Transfer.sendFundsEIP1559(
+                                        web3j,
+                                        SampleKeys.CREDENTIALS,
+                                        recipient,
+                                        BigDecimal.ONE,
+                                        Convert.Unit.WEI,
+                                        BigInteger.valueOf(100000),
+                                        BigInteger.ONE,
+                                        BigInteger.TEN)
+                                .send());
+
+        verify(web3j, never()).ethGetTransactionCount(anyString(), any());
+        verify(web3j, never()).ethSendRawTransaction(anyString());
     }
 
     protected TransactionReceipt sendFunds(

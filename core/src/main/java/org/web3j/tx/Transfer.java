@@ -79,7 +79,7 @@ public class Transfer extends ManagedTransaction {
                             + " Wei");
         }
 
-        String resolvedAddress = ensResolver.resolve(toAddress);
+        String resolvedAddress = resolveRecipient(toAddress);
         BigInteger wei = weiValue.toBigIntegerExact();
         if (gasLimit == null) {
             EthEstimateGas estimate =
@@ -89,9 +89,7 @@ public class Transfer extends ManagedTransaction {
                                             null,
                                             gasPrice,
                                             null,
-                                            resolvedAddress == null
-                                                    ? null
-                                                    : Numeric.prependHexPrefix(resolvedAddress),
+                                            Numeric.prependHexPrefix(resolvedAddress),
                                             wei,
                                             ""))
                             .send();
@@ -195,7 +193,7 @@ public class Transfer extends ManagedTransaction {
                             + " Wei");
         }
 
-        String resolvedAddress = ensResolver.resolve(toAddress);
+        String resolvedAddress = resolveRecipient(toAddress);
         return sendEIP1559(
                 chainId,
                 resolvedAddress,
@@ -204,5 +202,13 @@ public class Transfer extends ManagedTransaction {
                 gasLimit,
                 maxPriorityFeePerGas,
                 maxFeePerGas);
+    }
+
+    private String resolveRecipient(String toAddress) {
+        String resolvedAddress = ensResolver.resolve(toAddress);
+        if (resolvedAddress == null) {
+            throw new IllegalArgumentException("Recipient did not resolve to an address");
+        }
+        return resolvedAddress;
     }
 }

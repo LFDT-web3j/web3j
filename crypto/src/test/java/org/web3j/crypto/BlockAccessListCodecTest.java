@@ -12,10 +12,13 @@
  */
 package org.web3j.crypto;
 
+import java.lang.management.ManagementFactory;
 import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.IntStream;
 
+import com.sun.management.ThreadMXBean;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -35,10 +38,53 @@ import org.web3j.utils.Numeric;
 import static java.math.BigInteger.ONE;
 import static java.math.BigInteger.ZERO;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.web3j.crypto.BlockAccessListTest.ADDRESS;
 import static org.web3j.crypto.BlockAccessListTest.readOnly;
 
 class BlockAccessListCodecTest {
+    @ParameterizedTest
+    @ValueSource(strings = {"encode", "hash", "matchesHash"})
+    void largeAccessListsHaveBoundedAllocation(String method) {
+        var bean = ManagementFactory.getThreadMXBean();
+        assumeTrue(bean instanceof ThreadMXBean);
+        ThreadMXBean allocations = (ThreadMXBean) bean;
+        assumeTrue(
+                allocations.isThreadAllocatedMemorySupported()
+                        && allocations.isThreadAllocatedMemoryEnabled());
+        var bal =
+                new BlockAccessList(
+                        IntStream.rangeClosed(1, 2048)
+                                .mapToObj(
+                                        index ->
+                                                readOnly(
+                                                        Numeric.toHexStringWithPrefixZeroPadded(
+                                                                BigInteger.valueOf(index), 40)))
+                                .toList());
+        byte[] encoded = BlockAccessListCodec.encode(bal);
+        String hash = BlockAccessListCodec.hash(bal);
+        Runnable operation =
+                switch (method) {
+                    case "encode" -> () ->
+                            assertArrayEquals(encoded, BlockAccessListCodec.encode(bal));
+                    case "hash" -> () -> assertEquals(hash, BlockAccessListCodec.hash(bal));
+                    case "matchesHash" -> () ->
+                            assertTrue(BlockAccessListCodec.matchesHash(bal, hash));
+                    default -> throw new IllegalArgumentException(method);
+                };
+        operation.run();
+
+        long threadId = Thread.currentThread().threadId();
+        long before = allocations.getThreadAllocatedBytes(threadId);
+        operation.run();
+        long allocated = allocations.getThreadAllocatedBytes(threadId) - before;
+
+        // Allow per-account object overhead, but reject repeated copying of the growing list.
+        assertTrue(
+                allocated < encoded.length * 128L,
+                method + " allocated " + allocated + " bytes for " + encoded.length);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"geth", "besu"})
     void matchesIndependentClientPayloadAndHeader(String client) throws Exception {
