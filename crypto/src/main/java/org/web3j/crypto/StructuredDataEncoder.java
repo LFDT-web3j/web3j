@@ -262,6 +262,12 @@ public class StructuredDataEncoder {
                 hashBytes = Numeric.hexStringToByteArray(sha3String((String) data));
             } else if (baseType.equals("bytes")) {
                 hashBytes = sha3(Numeric.hexStringToByteArray((String) data));
+            } else if (bytesTypePattern.matcher(baseType).find()) {
+                // bytes1..bytes32 are left-aligned and zero-padded on the right,
+                // the same way they are encoded outside of an array
+                byte[] b = Numeric.hexStringToByteArray((String) data);
+                hashBytes = new byte[MAX_BYTE_LENGTH];
+                System.arraycopy(b, 0, hashBytes, 0, b.length);
             } else {
                 byte[] b = convertArgToBytes((String) data);
                 BigInteger bi = new BigInteger(1, b);
@@ -302,6 +308,35 @@ public class StructuredDataEncoder {
         return flattenMultidimensionalArray(value);
     }
 
+    /**
+     * Encodes an array value as the keccak256 hash of the concatenated encodings of its items.
+     * Nested arrays are encoded recursively, so each inner array contributes its own hash, as
+     * required by EIP-712.
+     */
+    @SuppressWarnings("unchecked")
+    private byte[] encodeArray(String baseTypeName, List<Object> items) {
+        HashMap<String, List<StructuredData.Entry>> types = jsonMessageObject.getTypes();
+        ByteArrayOutputStream concatenatedArrayEncodingBuffer = new ByteArrayOutputStream();
+
+        for (Object arrayItem : items) {
+            byte[] arrayItemEncoding;
+            if (arrayItem instanceof List) {
+                arrayItemEncoding = encodeArray(baseTypeName, (List<Object>) arrayItem);
+            } else if (types.containsKey(baseTypeName)) {
+                // need to hash each user type before adding
+                arrayItemEncoding =
+                        sha3(encodeData(baseTypeName, (HashMap<String, Object>) arrayItem));
+            } else {
+                // add raw item, packed to 32 bytes
+                arrayItemEncoding = convertToEncodedItem(baseTypeName, arrayItem);
+            }
+
+            concatenatedArrayEncodingBuffer.write(arrayItemEncoding, 0, arrayItemEncoding.length);
+        }
+
+        return sha3(concatenatedArrayEncodingBuffer.toByteArray());
+    }
+
     @SuppressWarnings("unchecked")
     public byte[] encodeData(String primaryType, HashMap<String, Object> data)
             throws RuntimeException {
@@ -338,32 +373,9 @@ public class StructuredDataEncoder {
                 encValues.add(Numeric.hexStringToByteArray((String) value));
             } else if (arrayTypePattern.matcher(field.getType()).find()) {
                 String baseTypeName = field.getType().substring(0, field.getType().indexOf('['));
-                List<Object> arrayItems = getArrayItems(field, value);
-                ByteArrayOutputStream concatenatedArrayEncodingBuffer = new ByteArrayOutputStream();
-
-                for (Object arrayItem : arrayItems) {
-                    byte[] arrayItemEncoding;
-                    if (types.containsKey(baseTypeName)) {
-                        arrayItemEncoding =
-                                sha3(
-                                        encodeData(
-                                                baseTypeName,
-                                                (HashMap<String, Object>)
-                                                        arrayItem)); // need to hash each user type
-                        // before adding
-                    } else {
-                        arrayItemEncoding =
-                                convertToEncodedItem(
-                                        baseTypeName,
-                                        arrayItem); // add raw item, packed to 32 bytes
-                    }
-
-                    concatenatedArrayEncodingBuffer.write(
-                            arrayItemEncoding, 0, arrayItemEncoding.length);
-                }
-
-                byte[] concatenatedArrayEncodings = concatenatedArrayEncodingBuffer.toByteArray();
-                byte[] hashedValue = sha3(concatenatedArrayEncodings);
+                // Validates that the data matches the declared dimensions
+                getArrayItems(field, value);
+                byte[] hashedValue = encodeArray(baseTypeName, (List<Object>) value);
                 encTypes.add("bytes32");
                 encValues.add(hashedValue);
             } else if (field.getType().startsWith("uint") || field.getType().startsWith("int")) {
