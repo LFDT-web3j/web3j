@@ -93,6 +93,38 @@ class TransferEstimationTest extends ManagedTransactionTester {
     }
 
     @Test
+    void prefixesResolvedRecipientForEstimationWithoutChangingTransactionManagerInput()
+            throws Exception {
+        String prefixless = Numeric.cleanHexPrefix(ADDRESS);
+        when(transfer.ensResolver.resolve(prefixless)).thenReturn(prefixless);
+        estimate("0x5208");
+
+        assertSame(
+                receipt, transfer.sendFunds(prefixless, BigDecimal.ONE, Convert.Unit.WEI).send());
+
+        ArgumentCaptor<Transaction> capture = ArgumentCaptor.forClass(Transaction.class);
+        verify(web3j).ethEstimateGas(capture.capture());
+        assertEquals(ADDRESS, capture.getValue().getTo());
+        verify(manager)
+                .executeTransaction(
+                        PRICE, BigInteger.valueOf(21000), prefixless, "", BigInteger.ONE);
+    }
+
+    @Test
+    void preservesNullResolvedRecipientForEstimation() throws Exception {
+        when(transfer.ensResolver.resolve(ADDRESS)).thenReturn(null);
+        estimate("0x5208");
+
+        transfer.sendFunds(ADDRESS, BigDecimal.ONE, Convert.Unit.WEI).send();
+
+        ArgumentCaptor<Transaction> capture = ArgumentCaptor.forClass(Transaction.class);
+        verify(web3j).ethEstimateGas(capture.capture());
+        assertNull(capture.getValue().getTo());
+        verify(manager)
+                .executeTransaction(PRICE, BigInteger.valueOf(21000), null, "", BigInteger.ONE);
+    }
+
+    @Test
     void explicitGasDoesNotEstimateOrFetchGasPrice() throws Exception {
         transfer.sendFunds(
                         ADDRESS,

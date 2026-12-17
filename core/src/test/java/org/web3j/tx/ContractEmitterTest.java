@@ -16,6 +16,8 @@ import java.math.BigInteger;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.web3j.abi.EventEncoder;
 import org.web3j.abi.TypeReference;
@@ -45,7 +47,7 @@ class ContractEmitterTest {
 
     @Test
     void instanceReceiptMethodsExcludeSystemAndOtherTokenLogs() {
-        Contract contract = contract();
+        Contract contract = contract(TOKEN);
         Log own = log(TOKEN.toUpperCase(), 7);
         TransactionReceipt receipt = receipt(log(SYSTEM, 99), log(OTHER, 8), own, log(null, 9));
         var values = contract.extractEventParameters(TRANSFER, receipt);
@@ -54,6 +56,27 @@ class ContractEmitterTest {
         var withLog = contract.extractEventParametersWithLog(TRANSFER, receipt);
         assertEquals(1, withLog.size());
         assertSame(own, withLog.get(0).getLog());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void receiptMethodsNormalizeAddressPrefixes(boolean prefixlessContract) {
+        String contractAddress = prefixlessContract ? TOKEN.substring(2) : TOKEN;
+        String logAddress = prefixlessContract ? TOKEN : TOKEN.substring(2);
+        Contract contract = contract(contractAddress);
+        Log own = log(logAddress.toUpperCase(), 7);
+        TransactionReceipt receipt = receipt(log(SYSTEM, 99), log(OTHER, 8), own, log(null, 9));
+
+        var values = contract.extractEventParameters(TRANSFER, receipt);
+        assertEquals(1, values.size());
+        assertEquals(BigInteger.valueOf(7), values.get(0).getNonIndexedValues().get(0).getValue());
+        var withLog = contract.extractEventParametersWithLog(TRANSFER, receipt);
+        assertEquals(1, withLog.size());
+        assertSame(own, withLog.get(0).getLog());
+        var scoped =
+                Contract.staticExtractEventParametersWithLog(TRANSFER, receipt, contractAddress);
+        assertEquals(1, scoped.size());
+        assertSame(own, scoped.get(0).getLog());
     }
 
     @Test
@@ -75,15 +98,15 @@ class ContractEmitterTest {
         foreign.setTopics(List.of(EventEncoder.encode(TRANSFER)));
         foreign.setData("0x");
         TransactionReceipt receipt = receipt(foreign, log(TOKEN, 7));
-        assertEquals(1, contract().extractEventParametersWithLog(TRANSFER, receipt).size());
+        assertEquals(1, contract(TOKEN).extractEventParametersWithLog(TRANSFER, receipt).size());
         assertEquals(
                 1, Contract.staticExtractEventParametersWithLog(TRANSFER, receipt, TOKEN).size());
     }
 
-    private static Contract contract() {
+    private static Contract contract(String address) {
         return new Contract(
                 "",
-                TOKEN,
+                address,
                 mock(Web3j.class),
                 mock(TransactionManager.class),
                 new StaticGasProvider(BigInteger.ONE, BigInteger.valueOf(21000))) {};

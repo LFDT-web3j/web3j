@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -845,7 +846,7 @@ public abstract class Contract extends ManagedTransaction {
     protected List<EventValues> extractEventParameters(
             Event event, TransactionReceipt transactionReceipt) {
         return transactionReceipt.getLogs().stream()
-                .filter(log -> getContractAddress().equalsIgnoreCase(log.getAddress()))
+                .filter(log -> isLogFromAddress(log, getContractAddress()))
                 .map(log -> extractEventParameters(event, log))
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
@@ -863,7 +864,7 @@ public abstract class Contract extends ManagedTransaction {
     protected List<EventValuesWithLog> extractEventParametersWithLog(
             Event event, TransactionReceipt transactionReceipt) {
         return transactionReceipt.getLogs().stream()
-                .filter(log -> getContractAddress().equalsIgnoreCase(log.getAddress()))
+                .filter(log -> isLogFromAddress(log, getContractAddress()))
                 .map(log -> extractEventParametersWithLog(event, log))
                 .filter(Objects::nonNull)
                 .toList();
@@ -874,10 +875,16 @@ public abstract class Contract extends ManagedTransaction {
             Event event, TransactionReceipt transactionReceipt, String contractAddress) {
         Objects.requireNonNull(contractAddress, "contractAddress");
         return transactionReceipt.getLogs().stream()
-                .filter(log -> contractAddress.equalsIgnoreCase(log.getAddress()))
+                .filter(log -> isLogFromAddress(log, contractAddress))
                 .map(log -> staticExtractEventParametersWithLog(event, log))
                 .filter(Objects::nonNull)
                 .toList();
+    }
+
+    private static boolean isLogFromAddress(Log log, String contractAddress) {
+        return log.getAddress() != null
+                && cleanHexPrefix(contractAddress.toLowerCase(Locale.ROOT))
+                        .equals(cleanHexPrefix(log.getAddress().toLowerCase(Locale.ROOT)));
     }
 
     /** Decode matching receipt events from all emitters. Use the address overload to scope them. */

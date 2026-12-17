@@ -89,7 +89,9 @@ public class Transfer extends ManagedTransaction {
                                             null,
                                             gasPrice,
                                             null,
-                                            resolvedAddress,
+                                            resolvedAddress == null
+                                                    ? null
+                                                    : Numeric.prependHexPrefix(resolvedAddress),
                                             wei,
                                             ""))
                             .send();
