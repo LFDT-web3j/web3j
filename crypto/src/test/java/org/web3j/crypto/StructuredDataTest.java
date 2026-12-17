@@ -546,4 +546,48 @@ public class StructuredDataTest {
 
         assertEquals(Numeric.toHexString(structHashDomain), expectedDomainStructHash);
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testBytesNArrayItemsArePaddedOnTheRight() throws IOException {
+        // expected values computed with ethers v6 TypedDataEncoder
+        StructuredDataEncoder dataEncoder =
+                new StructuredDataEncoder(
+                        getResource(
+                                "build/resources/test/"
+                                        + "structured_data_json_files/"
+                                        + "ValidStructuredDataWithBytes4Array.json"));
+        byte[] dataHash =
+                dataEncoder.hashMessage(
+                        dataEncoder.jsonMessageObject.getPrimaryType(),
+                        (HashMap<String, Object>) dataEncoder.jsonMessageObject.getMessage());
+        assertEquals(
+                "0x2e58cde37f7707f0fbaf52591eaa3759ad2c2be7ea40854d32004c5df8ee91e1",
+                Numeric.toHexString(dataHash));
+        assertEquals(
+                "0x54cc0a907a1f6adb8622f84fba21ec60fdebbe19a1df1f1f08461d49052e491e",
+                Numeric.toHexString(dataEncoder.hashStructuredData()));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testNestedArraysAreHashedPerDimension() throws IOException {
+        // expected values computed with ethers v6 TypedDataEncoder
+        StructuredDataEncoder dataEncoder =
+                new StructuredDataEncoder(
+                        getResource(
+                                "build/resources/test/"
+                                        + "structured_data_json_files/"
+                                        + "ValidStructuredDataWithNestedArray.json"));
+        byte[] dataHash =
+                dataEncoder.hashMessage(
+                        dataEncoder.jsonMessageObject.getPrimaryType(),
+                        (HashMap<String, Object>) dataEncoder.jsonMessageObject.getMessage());
+        assertEquals(
+                "0xd1f464804c5aca6a3c05b5e8112be15dd5c0592460476c1d94bb3a9e4a90e564",
+                Numeric.toHexString(dataHash));
+        assertEquals(
+                "0x0e8e160770f1788dedf2551be84a1008d826baf544db69086f8a66245db7b91c",
+                Numeric.toHexString(dataEncoder.hashStructuredData()));
+    }
 }
