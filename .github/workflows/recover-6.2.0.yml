@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       state: ${{ steps.inspect.outputs.state }}
+      retryable: ${{ steps.inspect.outputs.retryable }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -41,3 +42,123 @@ jobs:
           path: recovery/hosted-status.json
           if-no-files-found: warn
           retention-days: 14
+
+  prepare:
+    needs: inspect
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      modules: ${{ steps.verify.outputs.modules }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Guard the one-off recovery and failed deployment
+        env:
+          RETRYABLE: ${{ needs.inspect.outputs.retryable }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/ci/recover-web3j-6.2.0
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$RETRYABLE" = true
+      - name: Verify original Actions artifact identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/LFDT-web3j/web3j/actions/artifacts/17235153422 |
+            jq -e '.id == 17235153422 and .expired == false
+              and .digest == "sha256:695767090df4e1f98c9b9be996a6a0888c3ce2da93cf3b2c6cb0628d7a0a9f17"
+              and .workflow_run.id == 50313722328
+              and .workflow_run.head_sha == "217c6a31131a92297c7f0f275ded1408eaedd127"'
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17235153422
+          run-id: 50313722328
+          github-token: ${{ github.token }}
+          path: release-files
+          merge-multiple: true
+      - name: Verify original payload and select only missing modules
+        id: verify
+        run: python3 scripts/release-recovery/verify.py prepare release-files
+
+  deploy:
+    needs: prepare
+    if: needs.prepare.outputs.modules != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.prepare.outputs.modules) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: recovery-tools
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 217c6a31131a92297c7f0f275ded1408eaedd127
+          path: source
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17235153422
+          run-id: 50313722328
+          github-token: ${{ github.token }}
+          path: release-files
+          merge-multiple: true
+      - name: Recheck Central and restore original module payload
+        id: stage
+        env:
+          MODULE: ${{ matrix.module }}
+        run: python3 recovery-tools/scripts/release-recovery/verify.py stage release-files "$MODULE" source
+      - uses: actions/setup-java@v4
+        if: steps.stage.outputs.needed == 'true'
+        with:
+          distribution: zulu
+          java-version: 21
+      - name: Contain compromised eMudhra certificate paths
+        if: steps.stage.outputs.needed == 'true'
+        uses: ./source/.github/actions/emudhra-trust
+      - name: Deploy only this unpublished module without rebuilding
+        if: steps.stage.outputs.needed == 'true'
+        working-directory: source
+        env:
+          MODULE: ${{ matrix.module }}
+          JRELEASER_MAVENCENTRAL_CENTRAL_USERNAME: ${{ secrets.JRELEASER_MAVENCENTRAL_CENTRAL_USERNAME }}
+          JRELEASER_MAVENCENTRAL_CENTRAL_PASSWORD: ${{ secrets.JRELEASER_MAVENCENTRAL_CENTRAL_PASSWORD }}
+          JRELEASER_GPG_PASSPHRASE: ${{ secrets.JRELEASER_GPG_PASSPHRASE }}
+          JRELEASER_GPG_PUBLIC_KEY: ${{ secrets.JRELEASER_GPG_PUBLIC_KEY }}
+          JRELEASER_GPG_SECRET_KEY: ${{ secrets.JRELEASER_GPG_SECRET_KEY }}
+          JRELEASER_GITHUB_TOKEN: ${{ secrets.JRELEASER_GITHUB_TOKEN }}
+        run: |
+          test "$(git rev-parse HEAD)" = 217c6a31131a92297c7f0f275ded1408eaedd127
+          bash ./gradlew -Pversion=6.2.0 ":$MODULE:jreleaserDeploy" \
+            -x publishMavenPublicationToLocalStagingRepository --no-build-cache --console=plain
+      - name: Confirm deployment preserved original bytes
+        if: always() && steps.stage.outputs.needed == 'true'
+        env:
+          MODULE: ${{ matrix.module }}
+        run: python3 recovery-tools/scripts/release-recovery/verify.py check-copy release-files "$MODULE" source
+
+  verify:
+    needs: [prepare, deploy]
+    if: always() && needs.prepare.result == 'success' && (needs.deploy.result == 'success' || needs.deploy.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17235153422
+          run-id: 50313722328
+          github-token: ${{ github.token }}
+          path: release-files
+          merge-multiple: true
+      - name: Verify every published payload, signature and checksum
+        env:
+          JRELEASER_GPG_PUBLIC_KEY: ${{ secrets.JRELEASER_GPG_PUBLIC_KEY }}
+        run: |
+          python3 scripts/release-recovery/verify.py complete release-files
+          echo "Verified all 65 original public payloads, 65 PGP signatures and 260 checksums for 6.2.0 at 217c6a31131a92297c7f0f275ded1408eaedd127." >> "$GITHUB_STEP_SUMMARY"

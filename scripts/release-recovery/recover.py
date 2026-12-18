@@ -74,6 +74,17 @@ def main():
     if "GITHUB_OUTPUT" in os.environ:
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
             output.write("state=" + status["deploymentState"] + "\n")
+            errors = status.get("errors") or {}
+            common = errors.get("common", [])
+            retryable = (
+                status["deploymentState"] == "FAILED"
+                and set(errors) == {"common"}
+                and len(common) == 1
+                and common[0].startswith(
+                    "Publishing blocked: your organization has reached its monthly release count limit."
+                )
+            )
+            output.write("retryable=" + str(retryable).lower() + "\n")
 
 
 if __name__ == "__main__":
