@@ -23,6 +23,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javax.tools.JavaCompiler;
 import javax.tools.JavaCompiler.CompilationTask;
 import javax.tools.JavaFileObject;
@@ -107,8 +108,8 @@ public class CompilerClassLoader extends ClassLoader {
                 compiler.getTask(null, null, System.err::println, options, null, javaFileObjects);
 
         if (task.call()) {
-            try {
-                return Files.walk(Paths.get(outputDir.getAbsoluteFile().toURI()))
+            try (Stream<Path> paths = Files.walk(Paths.get(outputDir.getAbsoluteFile().toURI()))) {
+                return paths
                         .filter(Files::isRegularFile)
                         .filter(
                                 filePath -> {
