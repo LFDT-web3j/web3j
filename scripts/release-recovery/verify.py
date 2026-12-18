@@ -119,6 +119,7 @@ def verify_signatures_and_checksums(root, primary):
                         capture_output=True,
                     )
                     if result.returncode != 0:
+                        print(result.stderr.decode(errors="replace"), file=sys.stderr)
                         raise RuntimeError("Invalid release signature: " + original)
                 else:
                     expected = hashlib.new(suffix, (root / original).read_bytes()).hexdigest()
