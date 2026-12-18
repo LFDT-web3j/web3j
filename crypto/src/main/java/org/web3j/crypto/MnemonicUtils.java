@@ -267,11 +267,12 @@ public class MnemonicUtils {
     }
 
     private static List<String> readAllLines(InputStream inputStream) throws IOException {
-        BufferedReader br = new BufferedReader(new InputStreamReader(inputStream));
-        List<String> data = new ArrayList<>();
-        for (String line; (line = br.readLine()) != null; ) {
-            data.add(line);
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(inputStream))) {
+            List<String> data = new ArrayList<>();
+            for (String line; (line = br.readLine()) != null; ) {
+                data.add(line);
+            }
+            return data;
         }
-        return data;
     }
 }
