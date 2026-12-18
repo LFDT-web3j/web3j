@@ -1,0 +1,40 @@
+name: Recover Web3j 6.2.0
+
+on:
+  push:
+    branches: [ci/recover-web3j-6.2.0]
+    paths:
+      - .github/workflows/recover-6.2.0.yml
+      - scripts/release-recovery/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: web3j-release-6.2.0-recovery
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Inspect existing Sonatype deployment without publishing
+        id: inspect
+        env:
+          JRELEASER_MAVENCENTRAL_CENTRAL_USERNAME: ${{ secrets.JRELEASER_MAVENCENTRAL_CENTRAL_USERNAME }}
+          JRELEASER_MAVENCENTRAL_CENTRAL_PASSWORD: ${{ secrets.JRELEASER_MAVENCENTRAL_CENTRAL_PASSWORD }}
+        run: python3 scripts/release-recovery/recover.py inspect
+      - name: Preserve sanitized deployment status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-620-inspection-${{ github.run_id }}-${{ github.run_attempt }}
+          path: recovery/hosted-status.json
+          if-no-files-found: warn
+          retention-days: 14
