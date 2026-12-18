@@ -1,4 +1,5 @@
 name: Recover Web3j 6.2.0
+run-name: Recover Web3j 6.2.0 after Sonatype support ticket 133167
 
 on:
   push:
@@ -20,6 +21,8 @@ jobs:
   inspect:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      state: ${{ steps.inspect.outputs.state }}
     steps:
       - uses: actions/checkout@v6
         with:
