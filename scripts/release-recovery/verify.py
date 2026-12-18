@@ -93,6 +93,19 @@ def output(name, value):
             destination.write(f"{name}={value}\n")
 
 
+def detached_signature(body, home):
+    result = subprocess.run(
+        ["gpg", "--batch", "--homedir", str(home), "--dearmor"],
+        input=body, capture_output=True, check=True,
+    )
+    packet = result.stdout
+    # JReleaser wraps the signature packet in an uncompressed OpenPGP message.
+    # Unwrap only that container in memory; GPG still verifies the original signature.
+    if packet.startswith(b"\xa3\x00"):
+        return packet[2:]
+    return packet
+
+
 def verify_signatures_and_checksums(root, primary):
     public_key = os.environ["JRELEASER_GPG_PUBLIC_KEY"].encode()
     if not public_key.startswith(b"-----BEGIN PGP"):
@@ -112,7 +125,7 @@ def verify_signatures_and_checksums(root, primary):
                 original, suffix = name.rsplit(".", 1)
                 if suffix == "asc":
                     signature = home / "artifact.asc"
-                    signature.write_bytes(body)
+                    signature.write_bytes(detached_signature(body, home))
                     result = subprocess.run(
                         ["gpg", "--batch", "--no-auto-key-retrieve", "--homedir", str(home),
                          "--verify", str(signature), str(root / original)],
