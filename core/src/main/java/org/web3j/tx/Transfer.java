@@ -21,8 +21,11 @@ import java.util.concurrent.ExecutionException;
 import org.web3j.crypto.Credentials;
 import org.web3j.protocol.Web3j;
 import org.web3j.protocol.core.RemoteCall;
+import org.web3j.protocol.core.methods.request.Transaction;
 import org.web3j.protocol.core.methods.response.EthChainId;
+import org.web3j.protocol.core.methods.response.EthEstimateGas;
 import org.web3j.protocol.core.methods.response.TransactionReceipt;
+import org.web3j.protocol.exceptions.JsonRpcError;
 import org.web3j.protocol.exceptions.TransactionException;
 import org.web3j.utils.Convert;
 import org.web3j.utils.Numeric;
@@ -30,7 +33,7 @@ import org.web3j.utils.Numeric;
 /** Class for performing Ether transactions on the Ethereum blockchain. */
 public class Transfer extends ManagedTransaction {
 
-    // This is the cost to send Ether between parties
+    /** Historical plain-transfer gas limit. Default transfers now estimate gas at the node. */
     public static final BigInteger GAS_LIMIT = BigInteger.valueOf(21000);
 
     public Transfer(Web3j web3j, TransactionManager transactionManager) {
@@ -53,7 +56,7 @@ public class Transfer extends ManagedTransaction {
             throws IOException, InterruptedException, TransactionException {
 
         BigInteger gasPrice = requestCurrentGasPrice();
-        return send(toAddress, value, unit, gasPrice, GAS_LIMIT);
+        return send(toAddress, value, unit, gasPrice, null);
     }
 
     private TransactionReceipt send(
@@ -76,8 +79,21 @@ public class Transfer extends ManagedTransaction {
                             + " Wei");
         }
 
-        String resolvedAddress = ensResolver.resolve(toAddress);
-        return send(resolvedAddress, "", weiValue.toBigIntegerExact(), gasPrice, gasLimit);
+        String resolvedAddress = resolveRecipient(toAddress);
+        BigInteger wei = weiValue.toBigIntegerExact();
+        if (gasLimit == null) {
+            gasLimit =
+                    estimateGas(
+                            new Transaction(
+                                    transactionManager.getFromAddress(),
+                                    null,
+                                    gasPrice,
+                                    null,
+                                    Numeric.prependHexPrefix(resolvedAddress),
+                                    wei,
+                                    ""));
+        }
+        return send(resolvedAddress, "", wei, gasPrice, gasLimit);
     }
 
     public static RemoteCall<TransactionReceipt> sendFunds(
@@ -98,6 +114,10 @@ public class Transfer extends ManagedTransaction {
      * Execute the provided function as a transaction asynchronously. This is intended for one-off
      * fund transfers. For multiple, create an instance.
      *
+     * <p>The node estimates gas using the sender, resolved recipient, value and current gas price.
+     * Estimation errors are propagated without submitting a transaction. Use the explicit gas
+     * overload when a caller must supply its own limit.
+     *
      * @param toAddress destination address
      * @param value amount to send
      * @param unit of specified send
@@ -117,6 +137,11 @@ public class Transfer extends ManagedTransaction {
         return new RemoteCall<>(() -> send(toAddress, value, unit, gasPrice, gasLimit));
     }
 
+    /**
+     * Send an EIP-1559 Ether transfer. A null {@code gasLimit} requests node estimation using the
+     * sender, resolved recipient, value, chain ID and both fee caps. A non-null limit is used
+     * unchanged. Estimation errors are propagated without submitting a transaction.
+     */
     public static RemoteCall<TransactionReceipt> sendFundsEIP1559(
             Web3j web3j,
             Credentials credentials,
@@ -165,14 +190,43 @@ public class Transfer extends ManagedTransaction {
                             + " Wei");
         }
 
-        String resolvedAddress = ensResolver.resolve(toAddress);
+        String resolvedAddress = resolveRecipient(toAddress);
+        BigInteger wei = weiValue.toBigIntegerExact();
+        if (gasLimit == null) {
+            gasLimit =
+                    estimateGas(
+                            new Transaction(
+                                    transactionManager.getFromAddress(),
+                                    null,
+                                    null,
+                                    null,
+                                    Numeric.prependHexPrefix(resolvedAddress),
+                                    wei,
+                                    "",
+                                    chainId,
+                                    maxPriorityFeePerGas,
+                                    maxFeePerGas));
+        }
         return sendEIP1559(
-                chainId,
-                resolvedAddress,
-                "",
-                weiValue.toBigIntegerExact(),
-                gasLimit,
-                maxPriorityFeePerGas,
-                maxFeePerGas);
+                chainId, resolvedAddress, "", wei, gasLimit, maxPriorityFeePerGas, maxFeePerGas);
+    }
+
+    private BigInteger estimateGas(Transaction transaction) throws IOException {
+        EthEstimateGas estimate = web3j.ethEstimateGas(transaction).send();
+        if (estimate.hasError()) {
+            throw new JsonRpcError(estimate.getError());
+        }
+        if (estimate.getResult() == null || estimate.getAmountUsed().signum() <= 0) {
+            throw new IOException("Node returned no positive gas estimate for the transfer");
+        }
+        return estimate.getAmountUsed();
+    }
+
+    private String resolveRecipient(String toAddress) {
+        String resolvedAddress = ensResolver.resolve(toAddress);
+        if (resolvedAddress == null) {
+            throw new IllegalArgumentException("Recipient did not resolve to an address");
+        }
+        return resolvedAddress;
     }
 }
