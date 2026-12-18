@@ -845,8 +845,9 @@ public abstract class Contract extends ManagedTransaction {
 
     protected List<EventValues> extractEventParameters(
             Event event, TransactionReceipt transactionReceipt) {
+        String contractAddress = requireContractAddressForEvents();
         return transactionReceipt.getLogs().stream()
-                .filter(log -> isLogFromAddress(log, getContractAddress()))
+                .filter(log -> isLogFromAddress(log, contractAddress))
                 .map(log -> extractEventParameters(event, log))
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
@@ -863,11 +864,21 @@ public abstract class Contract extends ManagedTransaction {
 
     protected List<EventValuesWithLog> extractEventParametersWithLog(
             Event event, TransactionReceipt transactionReceipt) {
+        String contractAddress = requireContractAddressForEvents();
         return transactionReceipt.getLogs().stream()
-                .filter(log -> isLogFromAddress(log, getContractAddress()))
+                .filter(log -> isLogFromAddress(log, contractAddress))
                 .map(log -> extractEventParametersWithLog(event, log))
                 .filter(Objects::nonNull)
                 .toList();
+    }
+
+    private String requireContractAddressForEvents() {
+        String address = getContractAddress();
+        if (address == null || address.isBlank()) {
+            throw new IllegalStateException(
+                    "Contract address must be set to extract receipt events");
+        }
+        return address;
     }
 
     /** Decode receipt events from one emitter, excluding other contracts and system ETH logs. */

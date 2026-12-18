@@ -5,6 +5,11 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 # 6.2.0 (Upcoming)
 
+### BREAKING CHANGES
+
+- Default `Transfer.sendFunds` now requires node gas estimation. Estimation failures are returned without broadcasting a transaction. Explicit gas-price/gas-limit overloads remain available; 21,000 is not a universal gas limit for new recipients after Glamsterdam. Pass a null gas limit to `Transfer.sendFundsEIP1559` to estimate using its EIP-1559 fee caps; non-null limits remain unchanged. [#2343](https://github.com/LFDT-web3j/web3j/pull/2343)
+- Instance receipt helpers return only the loaded contract's events, excluding EIP-7708 native ETH logs and other emitters. A missing contract address now fails with a clear `IllegalStateException`. Regenerate wrappers to use `get…Events(receipt, contractAddress)` for token-specific static extraction. Existing static helpers retain their all-emitter behavior. [#2343](https://github.com/LFDT-web3j/web3j/pull/2343)
+
 ### Features
 
 - Add EIP-7928 block access list models, canonical RLP encoding/decoding, Keccak commitment verification and typed `eth_getBlockAccessList` requests/responses. This builds on the header fields contributed in [#2314](https://github.com/LFDT-web3j/web3j/pull/2314). [#2343](https://github.com/LFDT-web3j/web3j/pull/2343)
@@ -14,14 +19,10 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
-- Estimate default ETH-transfer gas from the complete transaction so new recipients work with Glamsterdam state-gas costs; preserve explicit gas controls and estimation errors. [#2343](https://github.com/LFDT-web3j/web3j/pull/2343)
-- Filter instance receipt-event helpers by contract address to exclude EIP-7708 native ETH logs and other emitters. [#2343](https://github.com/LFDT-web3j/web3j/pull/2343)
 - Fix integration test issues on Docker Engine 29 by upgrading Testcontainers to 1.21.4 and correcting `-Pintegration-tests=false` to properly disable tests. [#2327](https://github.com/LFDT-web3j/web3j/pull/2327)
 
 ### Migration notes
 
-- Default `Transfer.sendFunds` now requires node gas estimation. Estimation failures are returned without broadcasting a transaction. Explicit gas-price/gas-limit overloads remain available; 21,000 is not a universal gas limit for new recipients after Glamsterdam.
-- Instance receipt helpers return only the loaded contract's events. Regenerate wrappers to use `get…Events(receipt, contractAddress)` for token-specific static extraction. Existing static helpers retain their all-emitter behavior.
 - Java 21 or newer is required. See the [6.2.0 migration guidance](README.md#glamsterdam-transaction-and-event-migration) and [BAL usage](README.md#block-access-lists-eip-7928).
 
 ### Compatibility

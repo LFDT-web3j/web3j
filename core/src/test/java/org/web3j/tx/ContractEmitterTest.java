@@ -17,6 +17,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import org.web3j.abi.EventEncoder;
@@ -56,6 +57,27 @@ class ContractEmitterTest {
         var withLog = contract.extractEventParametersWithLog(TRANSFER, receipt);
         assertEquals(1, withLog.size());
         assertSame(own, withLog.get(0).getLog());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "."})
+    void instanceReceiptMethodsRejectUnresolvedContractAddress(String address) {
+        Contract contract = contract(address);
+        for (TransactionReceipt receipt : List.of(receipt(), receipt(log(TOKEN, 7)))) {
+            IllegalStateException valuesError =
+                    assertThrows(
+                            IllegalStateException.class,
+                            () -> contract.extractEventParameters(TRANSFER, receipt));
+            IllegalStateException logsError =
+                    assertThrows(
+                            IllegalStateException.class,
+                            () -> contract.extractEventParametersWithLog(TRANSFER, receipt));
+            assertEquals(
+                    "Contract address must be set to extract receipt events",
+                    valuesError.getMessage());
+            assertEquals(valuesError.getMessage(), logsError.getMessage());
+        }
     }
 
     @ParameterizedTest

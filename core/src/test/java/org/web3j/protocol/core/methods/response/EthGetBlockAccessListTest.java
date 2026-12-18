@@ -20,6 +20,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.exc.MismatchedInputException;
+import tools.jackson.databind.node.ObjectNode;
 
 import org.web3j.crypto.BlockAccessList;
 import org.web3j.crypto.BlockAccessListCodec;
@@ -165,28 +167,114 @@ class EthGetBlockAccessListTest extends ResponseTester {
     }
 
     @Test
-    void requiresEveryAccountFieldAndRejectsNullLists() {
+    void malformedResultThrowsUncheckedMappingErrorThroughHttpService() {
+        buildResponse(response("[{}]"));
+        MismatchedInputException error =
+                assertThrows(
+                        MismatchedInputException.class,
+                        () -> deserialiseResponse(EthGetBlockAccessList.class));
+        assertTrue(error.getMessage().contains("Missing required field: address"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "storageChanges",
+                "storageReads",
+                "balanceChanges",
+                "nonceChanges",
+                "codeChanges"
+            })
+    void missingOrNullAccountListsAreEmpty(String field) {
+        var node = (ObjectNode) MAPPER.readTree(ACCOUNT);
+        node.set(field, MAPPER.createArrayNode());
+        var expected = parse("[" + node + "]").getResult();
+        node.remove(field);
+        assertEquals(expected, parse("[" + node + "]").getResult());
+        node.putNull(field);
+        var actual = parse("[" + node + "]").getResult();
+        assertEquals(expected, actual);
+        assertTrue(BlockAccessListCodec.matchesHash(actual, BlockAccessListCodec.hash(expected)));
+    }
+
+    @Test
+    void acceptsReadOnlyAccountWithAllListsOmittedOrNull() {
+        var minimal = parse("[{\"address\":\"" + ADDRESS + "\"}]").getResult();
+        var node = (ObjectNode) MAPPER.readTree(ACCOUNT);
         for (String field :
                 List.of(
-                        "address",
                         "storageChanges",
                         "storageReads",
                         "balanceChanges",
                         "nonceChanges",
                         "codeChanges")) {
-            var node = (tools.jackson.databind.node.ObjectNode) MAPPER.readTree(ACCOUNT);
-            node.remove(field);
-            assertThrows(JacksonException.class, () -> parse("[" + node + "]"), field);
             node.putNull(field);
-            assertThrows(JacksonException.class, () -> parse("[" + node + "]"), field);
         }
+        assertEquals(minimal, parse("[" + node + "]").getResult());
+        assertEquals(
+                new BlockAccessList(
+                        List.of(
+                                new BlockAccessList.AccountChanges(
+                                        ADDRESS, List.of(), List.of(), List.of(), List.of(),
+                                        List.of()))),
+                minimal);
+        assertFalse(
+                BlockAccessListCodec.matchesHash(
+                        minimal,
+                        BlockAccessListCodec.hash(parse("[" + ACCOUNT + "]").getResult())));
+    }
+
+    @Test
+    void requiresAddressAndNonemptyWrittenSlotChanges() {
+        var node = (ObjectNode) MAPPER.readTree(ACCOUNT);
+        node.remove("address");
+        assertThrows(JacksonException.class, () -> parse("[" + node + "]"));
+        node.putNull("address");
+        assertThrows(JacksonException.class, () -> parse("[" + node + "]"));
+        var account = (ObjectNode) MAPPER.readTree(ACCOUNT);
+        var slot = (ObjectNode) account.get("storageChanges").get(0);
+        slot.remove("changes");
+        assertThrows(JacksonException.class, () -> parse("[" + account + "]"));
+        slot.putNull("changes");
+        assertThrows(JacksonException.class, () -> parse("[" + account + "]"));
+        slot.set("changes", MAPPER.createArrayNode());
+        assertThrows(JacksonException.class, () -> parse("[" + account + "]"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "0x0",
+                "0x1",
+                "0x01",
+                "0xabc",
+                "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+            })
+    void acceptsQuantityAndPaddedStorageIntegersWithIdenticalCommitments(String value) {
+        String padded =
+                Numeric.toHexStringWithPrefixZeroPadded(new BigInteger(value.substring(2), 16), 64);
+        var compact = parse("[" + ACCOUNT.replace(ZERO_HASH, value) + "]").getResult();
+        var canonical = parse("[" + ACCOUNT.replace(ZERO_HASH, padded) + "]").getResult();
+        assertEquals(canonical, compact);
+        assertArrayEquals(
+                BlockAccessListCodec.encode(canonical), BlockAccessListCodec.encode(compact));
+        assertTrue(BlockAccessListCodec.matchesHash(compact, BlockAccessListCodec.hash(canonical)));
+        var reads =
+                parse("[{\"address\":\"" + ADDRESS + "\",\"storageReads\":[\"" + value + "\"]}]")
+                        .getResult();
+        assertEquals(
+                List.of(new BigInteger(value.substring(2), 16)),
+                reads.accounts().get(0).storageReads());
     }
 
     @Test
     void rejectsInvalidWireWidthsQuantitiesAndOrder() {
         for (String invalid :
                 List.of(
-                        ACCOUNT.replace(ZERO_HASH, "0x0"),
+                        ACCOUNT.replace(ZERO_HASH, "0x"),
+                        ACCOUNT.replace(ZERO_HASH, "0x" + "1".repeat(65)),
+                        ACCOUNT.replace(ZERO_HASH, "0x-1"),
+                        ACCOUNT.replace(ZERO_HASH, "0xgg"),
                         ACCOUNT.replace("\"index\":\"0x0\"", "\"index\":\"0x00\""),
                         ACCOUNT.replace("\"index\":\"0x0\"", "\"index\":\"0x100000000\""),
                         ACCOUNT.replace("\"index\":\"0x0\"", "\"index\":0"),

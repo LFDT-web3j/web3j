@@ -37,6 +37,16 @@ import org.web3j.protocol.core.Response;
  * eth_getBlockAccessList response. An empty list is a valid result; null denotes an unknown block
  * or the pending tag. Inspect {@link #hasError()} for pre-fork (-32001), pruned-history (4444) and
  * other node errors.
+ *
+ * <p>Malformed or noncanonical results throw an unchecked {@link
+ * tools.jackson.databind.exc.MismatchedInputException} during deserialization, including from
+ * {@code Request.send()}. This is a local decoding failure, not a JSON-RPC error response: {@code
+ * hasError()} cannot be inspected because no response is returned. Catch {@link
+ * tools.jackson.core.JacksonException} separately from {@link java.io.IOException}.
+ *
+ * <p>Missing or null account-level lists are treated as empty. Storage keys and values accept
+ * 0x-prefixed hex strings of 1 to 64 digits, including padded 32-byte forms. Scalar fields and
+ * nonempty written-slot change lists remain required.
  */
 public class EthGetBlockAccessList extends Response<BlockAccessList> {
     @Override
@@ -69,34 +79,35 @@ public class EthGetBlockAccessList extends Response<BlockAccessList> {
         private static AccountChanges account(JsonNode node) {
             return new AccountChanges(
                     text(required(node, "address")),
-                    array(required(node, "storageChanges"), ResponseDeserialiser::slot),
-                    array(required(node, "storageReads"), ResponseDeserialiser::hash32),
+                    array(node.get("storageChanges"), ResponseDeserialiser::slot),
+                    array(node.get("storageReads"), ResponseDeserialiser::storageInteger),
                     array(
-                            required(node, "balanceChanges"),
+                            node.get("balanceChanges"),
                             change ->
                                     new BalanceChange(
                                             index(change),
                                             quantity(required(change, "value"), 256))),
                     array(
-                            required(node, "nonceChanges"),
+                            node.get("nonceChanges"),
                             change ->
                                     new NonceChange(
                                             index(change),
                                             quantity(required(change, "value"), 64))),
                     array(
-                            required(node, "codeChanges"),
+                            node.get("codeChanges"),
                             change ->
                                     new CodeChange(index(change), text(required(change, "code")))));
         }
 
         private static SlotChanges slot(JsonNode node) {
             return new SlotChanges(
-                    hash32(required(node, "key")),
+                    storageInteger(required(node, "key")),
                     array(
                             required(node, "changes"),
                             change ->
                                     new StorageChange(
-                                            index(change), hash32(required(change, "value")))));
+                                            index(change),
+                                            storageInteger(required(change, "value")))));
         }
 
         private static long index(JsonNode node) {
@@ -118,10 +129,11 @@ public class EthGetBlockAccessList extends Response<BlockAccessList> {
             return node.asString();
         }
 
-        private static BigInteger hash32(JsonNode node) {
+        private static BigInteger storageInteger(JsonNode node) {
             String value = text(node);
-            if (!value.matches("0x[0-9a-fA-F]{64}")) {
-                throw new IllegalArgumentException("Expected a 32-byte hex string");
+            if (!value.matches("0x[0-9a-fA-F]{1,64}")) {
+                throw new IllegalArgumentException(
+                        "Expected a uint256 hex string of 1 to 64 digits");
             }
             return new BigInteger(value.substring(2), 16);
         }
@@ -136,6 +148,9 @@ public class EthGetBlockAccessList extends Response<BlockAccessList> {
         }
 
         private static <T> List<T> array(JsonNode node, Function<JsonNode, T> decode) {
+            if (node == null || node.isNull()) {
+                return List.of();
+            }
             if (!node.isArray()) {
                 throw new IllegalArgumentException("Expected an array");
             }

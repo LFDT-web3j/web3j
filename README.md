@@ -220,12 +220,20 @@ An empty JSON array is a present, empty BAL. A null result means an unknown bloc
 or the pending tag. RPC errors remain available through `getError()`, including
 `-32001` for pre-fork blocks and `4444` for pruned BAL history.
 
+Malformed or noncanonical BAL results throw an unchecked
+`tools.jackson.databind.exc.MismatchedInputException` from `send()` instead of
+returning a response with `hasError()`. Catch `tools.jackson.core.JacksonException`
+separately from `IOException` for local JSON decoding failures. Missing or null
+account-level lists are treated as empty; scalar fields and nonempty written-slot
+change lists remain required. Always verify the BAL against its header commitment.
+
 The models preserve all unsigned values: indices use `long`, while storage keys,
 storage values, balances and nonces use `BigInteger`. Addresses and code are
 0x-prefixed hex strings. Lists are immutable and must already be in canonical
 order; constructors reject duplicates and invalid widths rather than sorting or
 truncating data. RLP uses minimal unsigned integers, including storage keys and
-values that JSON-RPC represents as padded 32-byte strings.
+values that JSON-RPC represents as padded 32-byte strings or shorter hex quantities
+(1 to 64 hex digits).
 
 The codec validates representation and ordering. It does not validate execution
 semantics, indices against the transaction count, or the BAL item limit against
@@ -388,11 +396,18 @@ the explicit gas-price/gas-limit overload continues to use the supplied limit. P
 support estimation for the default path. `Transfer.GAS_LIMIT` remains the historical 21,000
 constant for source compatibility, not a universal recommendation.
 
+For `Transfer.sendFundsEIP1559`, pass `null` as the gas limit to estimate with the
+sender, resolved recipient, value, chain ID and both EIP-1559 fee caps. A non-null
+gas limit, including `Transfer.GAS_LIMIT`, is used unchanged; callers should not
+assume 21,000 is sufficient for a new recipient.
+
 EIP-7708 native ETH transfer logs share the ERC-20 `Transfer` event signature. Instance receipt
 helpers now decode logs only from the loaded contract address. Newly generated static
 `get…Events(receipt, contractAddress)` overloads provide the same filter. Use that overload
 when handling a specific token, or regenerate wrappers and pass its address. Existing static
 `get…Events(receipt)` methods retain their all-emitter behavior for compatibility.
+Instance helpers require a resolved contract address, even for an empty receipt;
+a wrapper loaded with a null or blank address throws a clear `IllegalStateException`.
 
 [Reproducible client acceptance tests](scripts/glamsterdam/README.md) cover pinned Geth and
 Besu clients before and after the fork. Compatibility is assessed against the pinned schemas;

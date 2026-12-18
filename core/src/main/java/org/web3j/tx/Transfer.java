@@ -82,24 +82,16 @@ public class Transfer extends ManagedTransaction {
         String resolvedAddress = resolveRecipient(toAddress);
         BigInteger wei = weiValue.toBigIntegerExact();
         if (gasLimit == null) {
-            EthEstimateGas estimate =
-                    web3j.ethEstimateGas(
-                                    new Transaction(
-                                            transactionManager.getFromAddress(),
-                                            null,
-                                            gasPrice,
-                                            null,
-                                            Numeric.prependHexPrefix(resolvedAddress),
-                                            wei,
-                                            ""))
-                            .send();
-            if (estimate.hasError()) {
-                throw new JsonRpcError(estimate.getError());
-            }
-            if (estimate.getResult() == null || estimate.getAmountUsed().signum() <= 0) {
-                throw new IOException("Node returned no positive gas estimate for the transfer");
-            }
-            gasLimit = estimate.getAmountUsed();
+            gasLimit =
+                    estimateGas(
+                            new Transaction(
+                                    transactionManager.getFromAddress(),
+                                    null,
+                                    gasPrice,
+                                    null,
+                                    Numeric.prependHexPrefix(resolvedAddress),
+                                    wei,
+                                    ""));
         }
         return send(resolvedAddress, "", wei, gasPrice, gasLimit);
     }
@@ -145,6 +137,11 @@ public class Transfer extends ManagedTransaction {
         return new RemoteCall<>(() -> send(toAddress, value, unit, gasPrice, gasLimit));
     }
 
+    /**
+     * Send an EIP-1559 Ether transfer. A null {@code gasLimit} requests node estimation using the
+     * sender, resolved recipient, value, chain ID and both fee caps. A non-null limit is used
+     * unchanged. Estimation errors are propagated without submitting a transaction.
+     */
     public static RemoteCall<TransactionReceipt> sendFundsEIP1559(
             Web3j web3j,
             Credentials credentials,
@@ -194,14 +191,35 @@ public class Transfer extends ManagedTransaction {
         }
 
         String resolvedAddress = resolveRecipient(toAddress);
+        BigInteger wei = weiValue.toBigIntegerExact();
+        if (gasLimit == null) {
+            gasLimit =
+                    estimateGas(
+                            new Transaction(
+                                    transactionManager.getFromAddress(),
+                                    null,
+                                    null,
+                                    null,
+                                    Numeric.prependHexPrefix(resolvedAddress),
+                                    wei,
+                                    "",
+                                    chainId,
+                                    maxPriorityFeePerGas,
+                                    maxFeePerGas));
+        }
         return sendEIP1559(
-                chainId,
-                resolvedAddress,
-                "",
-                weiValue.toBigIntegerExact(),
-                gasLimit,
-                maxPriorityFeePerGas,
-                maxFeePerGas);
+                chainId, resolvedAddress, "", wei, gasLimit, maxPriorityFeePerGas, maxFeePerGas);
+    }
+
+    private BigInteger estimateGas(Transaction transaction) throws IOException {
+        EthEstimateGas estimate = web3j.ethEstimateGas(transaction).send();
+        if (estimate.hasError()) {
+            throw new JsonRpcError(estimate.getError());
+        }
+        if (estimate.getResult() == null || estimate.getAmountUsed().signum() <= 0) {
+            throw new IOException("Node returned no positive gas estimate for the transfer");
+        }
+        return estimate.getAmountUsed();
     }
 
     private String resolveRecipient(String toAddress) {
