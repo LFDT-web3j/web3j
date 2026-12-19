@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.bouncycastle.util.encoders.Hex;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -76,6 +77,29 @@ public class MnemonicUtilsTest {
         byte[] actualSeed = MnemonicUtils.generateSeed(mnemonic, "TREZOR");
 
         assertArrayEquals(Hex.decode(seed), actualSeed);
+    }
+
+    /**
+     * BIP-39 requires the mnemonic and passphrase to be processed in UTF-8 NFKD form before they
+     * are fed to PBKDF2. This is the official Japanese reference vector from <a
+     * href="https://github.com/bip32JP/bip32JP.github.io/blob/master/test_JP_BIP39.json">bip32JP</a>,
+     * whose mnemonic and passphrase both contain characters that change under NFKD normalization.
+     * The ASCII "TREZOR" vectors above cannot catch a missing normalization step because they are
+     * already NFKD-invariant.
+     */
+    @Test
+    public void generateSeedShouldNormalizeMnemonicAndPassphraseToNFKD() {
+        String mnemonic =
+                "あいこくしん　あいこくしん　あいこくしん　あいこくしん　あいこくしん　あいこくしん"
+                        + "　あいこくしん　あいこくしん　あいこくしん　あいこくしん　あいこくしん　あおぞら";
+        String passphrase = "㍍ガバヴァぱばぐゞちぢ十人十色";
+        String expectedSeed =
+                "a262d6fb6122ecf45be09c50492b31f92e9beb7d9a845987a02cefda57a15f9c"
+                        + "467a17872029a9e92299b5cbdf306e3a0ee620245cbd508959b6cb7ca637bd55";
+
+        byte[] actualSeed = MnemonicUtils.generateSeed(mnemonic, passphrase);
+
+        assertArrayEquals(Hex.decode(expectedSeed), actualSeed);
     }
 
     @ParameterizedTest
