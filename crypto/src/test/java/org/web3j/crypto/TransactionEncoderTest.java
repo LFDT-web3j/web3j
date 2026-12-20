@@ -13,6 +13,7 @@
 package org.web3j.crypto;
 
 import java.math.BigInteger;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -125,6 +126,41 @@ public class TransactionEncoderTest {
                         createEip4844RawTransactionZeroBlob(), SampleKeys.CREDENTIALS_ETH_EXAMPLE),
                 (Numeric.hexStringToByteArray(
                         loadResourceAsString("blob_data/blob_tx_signed.txt"))));
+
+        assertArrayEquals(
+                TransactionEncoder.signMessage(
+                        createEip4844RawTransactionZeroBlob(),
+                        1L,
+                        SampleKeys.CREDENTIALS_ETH_EXAMPLE),
+                (Numeric.hexStringToByteArray(
+                        loadResourceAsString("blob_data/blob_tx_signed.txt"))));
+    }
+
+    @Test
+    public void testEip2930TransactionSignedWithChainId() throws Exception {
+        assertTypedTransactionSignedWithChainId(createEip2930RawTransaction(), 2930L);
+    }
+
+    @Test
+    public void testEip7702TransactionSignedWithChainId() throws Exception {
+        assertTypedTransactionSignedWithChainId(createEip7702RawTransaction(), 7702L);
+    }
+
+    private static void assertTypedTransactionSignedWithChainId(
+            RawTransaction rawTransaction, long chainId) throws Exception {
+        // Typed transactions carry their chainId, so passing it explicitly (as
+        // TxSignServiceImpl does for RawTransactionManager) must not change the result.
+        byte[] signed =
+                TransactionEncoder.signMessage(
+                        rawTransaction, chainId, SampleKeys.CREDENTIALS_ETH_EXAMPLE);
+
+        assertArrayEquals(
+                TransactionEncoder.signMessage(rawTransaction, SampleKeys.CREDENTIALS_ETH_EXAMPLE),
+                signed);
+        assertEquals(
+                SampleKeys.CREDENTIALS_ETH_EXAMPLE.getAddress(),
+                ((SignedRawTransaction) TransactionDecoder.decode(Numeric.toHexString(signed)))
+                        .getFrom());
     }
 
     @Test
@@ -170,6 +206,42 @@ public class TransactionEncoderTest {
                 BigInteger.valueOf(123),
                 BigInteger.valueOf(5678),
                 BigInteger.valueOf(1100000));
+    }
+
+    private static RawTransaction createEip2930RawTransaction() {
+        return RawTransaction.createTransaction(
+                2930L,
+                BigInteger.ZERO,
+                BigInteger.valueOf(1000000000),
+                BigInteger.valueOf(30000),
+                "0x627306090abaB3A6e1400e9345bC60c78a8BEf57",
+                BigInteger.valueOf(123),
+                "",
+                Collections.singletonList(
+                        new AccessListObject(
+                                "0xde0b295669a9fd93d5f28d9ec85e40f4cb697bae",
+                                Collections.emptyList())));
+    }
+
+    private static RawTransaction createEip7702RawTransaction() {
+        return RawTransaction.createTransaction(
+                7702L,
+                BigInteger.ZERO,
+                BigInteger.valueOf(5678),
+                BigInteger.valueOf(1100000),
+                BigInteger.valueOf(100000),
+                "0x627306090abaB3A6e1400e9345bC60c78a8BEf57",
+                BigInteger.ZERO,
+                "0xdeadbeef",
+                Collections.emptyList(),
+                Collections.singletonList(
+                        new AuthorizationTuple(
+                                BigInteger.valueOf(7702),
+                                "0xbaadf00d00000000000000000000000000000000",
+                                BigInteger.ONE,
+                                BigInteger.ONE,
+                                new BigInteger("111111111111111111111"),
+                                new BigInteger("222222222222222222222"))));
     }
 
     private static RawTransaction createTransactionWithNullData() {

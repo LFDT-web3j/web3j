@@ -51,15 +51,17 @@ public class TransactionEncoder {
     }
 
     /**
-     * Use for legacy txs (after Eip155 before Eip1559)
+     * Use for legacy txs (after Eip155 before Eip1559). Typed transactions already carry their
+     * chainId, so they are signed as by {@link #signMessage(RawTransaction, Credentials)}.
      *
      * @return signature
      */
     public static byte[] signMessage(
             RawTransaction rawTransaction, long chainId, Credentials credentials) {
 
-        // Eip1559: Tx has ChainId inside
-        if (rawTransaction.getType().isEip1559()) {
+        // Typed transactions (EIP-2930, EIP-1559, EIP-4844, EIP-7702) carry the chainId inside
+        // the payload, so EIP-155 replay protection only applies to legacy transactions
+        if (!rawTransaction.getType().isLegacy()) {
             return signMessage(rawTransaction, credentials);
         }
 

@@ -20,6 +20,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 ### Bug Fixes
 
 - Fix integration test issues on Docker Engine 29 by upgrading Testcontainers to 1.21.4 and correcting `-Pintegration-tests=false` to properly disable tests. [#2327](https://github.com/LFDT-web3j/web3j/pull/2327)
+- Fix signing EIP-2930 and EIP-7702 transactions when a chain id is passed to `TransactionEncoder.signMessage`, as `RawTransactionManager` does. [#2349](https://github.com/LFDT-web3j/web3j/pull/2349)
 
 ### Migration notes
 
