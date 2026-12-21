@@ -1,0 +1,23 @@
+{
+  "types": {
+    "EIP712Domain": [
+      {"name": "name", "type": "string"},
+      {"name": "version", "type": "string"},
+      {"name": "chainId", "type": "uint256"},
+      {"name": "verifyingContract", "type": "address"}
+    ],
+    "Msg": [
+      {"name": "sel", "type": "bytes4[]"}
+    ]
+  },
+  "primaryType": "Msg",
+  "domain": {
+    "name": "Test",
+    "version": "1",
+    "chainId": 1,
+    "verifyingContract": "0xCcCCccccCCCCcCCCCCCcCcCccCcCCCcCcccccccC"
+  },
+  "message": {
+    "sel": ["0x12345678", "0xdeadbeef"]
+  }
+}
