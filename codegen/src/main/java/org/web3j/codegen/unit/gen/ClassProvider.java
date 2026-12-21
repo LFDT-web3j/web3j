@@ -38,8 +38,7 @@ public class ClassProvider {
 
     public final List<Class<?>> getClasses() throws IOException {
         try (Stream<Path> paths = Files.walk(Paths.get(pathToJavaFiles.toURI()))) {
-            return paths
-                    .filter(Files::isRegularFile)
+            return paths.filter(Files::isRegularFile)
                     .map(Path::toString)
                     .map(this::toClassName)
                     .map(this::loadClass)

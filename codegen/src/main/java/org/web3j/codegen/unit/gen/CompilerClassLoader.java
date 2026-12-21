@@ -109,8 +109,7 @@ public class CompilerClassLoader extends ClassLoader {
 
         if (task.call()) {
             try (Stream<Path> paths = Files.walk(Paths.get(outputDir.getAbsoluteFile().toURI()))) {
-                return paths
-                        .filter(Files::isRegularFile)
+                return paths.filter(Files::isRegularFile)
                         .filter(
                                 filePath -> {
                                     String fileName = extractClassName(filePath.toString());
