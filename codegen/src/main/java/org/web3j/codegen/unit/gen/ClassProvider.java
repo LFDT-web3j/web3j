@@ -20,6 +20,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Loads all Java classes from a given directory. */
 public class ClassProvider {
@@ -36,12 +37,13 @@ public class ClassProvider {
     }
 
     public final List<Class<?>> getClasses() throws IOException {
-        return Files.walk(Paths.get(pathToJavaFiles.toURI()))
-                .filter(Files::isRegularFile)
-                .map(Path::toString)
-                .map(this::toClassName)
-                .map(this::loadClass)
-                .collect(Collectors.toList());
+        try (Stream<Path> paths = Files.walk(Paths.get(pathToJavaFiles.toURI()))) {
+            return paths.filter(Files::isRegularFile)
+                    .map(Path::toString)
+                    .map(this::toClassName)
+                    .map(this::loadClass)
+                    .collect(Collectors.toList());
+        }
     }
 
     private String toClassName(final String sourceFile) {

@@ -13,6 +13,7 @@
 package org.web3j.utils;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Properties;
 
 /** Build version utility method. */
@@ -35,7 +36,9 @@ public class Version {
 
     private static Properties loadProperties() throws IOException {
         Properties properties = new Properties();
-        properties.load(Version.class.getResourceAsStream("/web3j-version.properties"));
+        try (InputStream is = Version.class.getResourceAsStream("/web3j-version.properties")) {
+            properties.load(is);
+        }
         return properties;
     }
 }
