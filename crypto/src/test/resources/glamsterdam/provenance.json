@@ -1,0 +1,22 @@
+{
+  "geth": {
+    "image": "ethereum/client-go:v1.17.11@sha256:737481a9112bf727fb90956f008ffc8d2e014cd27e436b2561b1d77815f358b1",
+    "blockHash": "0x706f16d33ddacbfa82e71189d9551bbb34f9de0a1cd8ec8d98bb4f23beeb4237",
+    "blockNumber": "0xd",
+    "timestamp": "0x6b17d604",
+    "genesisSha256": "204ef2a3168a26a824ed17294eb67a2e29846e30bcdf8fed67b575185ca34c56",
+    "source": "engine_getPayloadV6 executionPayload.blockAccessList; eth_getBlockByHash blockAccessListHash",
+    "captured": "2026-12-08",
+    "fork": "Amsterdam at genesis, no Bogota activation"
+  },
+  "besu": {
+    "image": "hyperledger/besu:26.11.3@sha256:7d09df61d7d00e32084af11906125cfc5735a0c8925d503064c54141006a6152",
+    "blockHash": "0x5336adf5bae698a48ba129b2cb062bf0280f32c060a2eb7d530be2522de57c91",
+    "blockNumber": "0xd",
+    "timestamp": "0x6b17d632",
+    "genesisSha256": "204ef2a3168a26a824ed17294eb67a2e29846e30bcdf8fed67b575185ca34c56",
+    "source": "engine_getPayloadV6 executionPayload.blockAccessList; eth_getBlockByHash blockAccessListHash",
+    "captured": "2026-12-08",
+    "fork": "Amsterdam at genesis, no Bogota activation"
+  }
+}

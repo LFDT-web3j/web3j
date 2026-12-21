@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -844,7 +845,9 @@ public abstract class Contract extends ManagedTransaction {
 
     protected List<EventValues> extractEventParameters(
             Event event, TransactionReceipt transactionReceipt) {
+        String contractAddress = requireContractAddressForEvents();
         return transactionReceipt.getLogs().stream()
+                .filter(log -> isLogFromAddress(log, contractAddress))
                 .map(log -> extractEventParameters(event, log))
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
@@ -861,12 +864,41 @@ public abstract class Contract extends ManagedTransaction {
 
     protected List<EventValuesWithLog> extractEventParametersWithLog(
             Event event, TransactionReceipt transactionReceipt) {
+        String contractAddress = requireContractAddressForEvents();
         return transactionReceipt.getLogs().stream()
+                .filter(log -> isLogFromAddress(log, contractAddress))
                 .map(log -> extractEventParametersWithLog(event, log))
                 .filter(Objects::nonNull)
                 .toList();
     }
 
+    private String requireContractAddressForEvents() {
+        String address = getContractAddress();
+        if (address == null || address.isBlank()) {
+            throw new IllegalStateException(
+                    "Contract address must be set to extract receipt events");
+        }
+        return address;
+    }
+
+    /** Decode receipt events from one emitter, excluding other contracts and system ETH logs. */
+    protected static List<EventValuesWithLog> staticExtractEventParametersWithLog(
+            Event event, TransactionReceipt transactionReceipt, String contractAddress) {
+        Objects.requireNonNull(contractAddress, "contractAddress");
+        return transactionReceipt.getLogs().stream()
+                .filter(log -> isLogFromAddress(log, contractAddress))
+                .map(log -> staticExtractEventParametersWithLog(event, log))
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    private static boolean isLogFromAddress(Log log, String contractAddress) {
+        return log.getAddress() != null
+                && cleanHexPrefix(contractAddress.toLowerCase(Locale.ROOT))
+                        .equals(cleanHexPrefix(log.getAddress().toLowerCase(Locale.ROOT)));
+    }
+
+    /** Decode matching receipt events from all emitters. Use the address overload to scope them. */
     protected static List<EventValuesWithLog> staticExtractEventParametersWithLog(
             Event event, TransactionReceipt transactionReceipt) {
         return transactionReceipt.getLogs().stream()
