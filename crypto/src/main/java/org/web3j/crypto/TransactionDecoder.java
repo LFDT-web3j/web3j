@@ -60,7 +60,7 @@ public class TransactionDecoder {
         final RlpList values = (RlpList) rlpList.getValues().get(0);
         final List<RlpType> fields = values.getValues();
 
-        final long chainId = ((RlpString) fields.get(0)).asPositiveBigInteger().longValue();
+        final long chainId = decodeChainId(fields.get(0));
         final BigInteger nonce = ((RlpString) fields.get(1)).asPositiveBigInteger();
         final BigInteger maxPriorityFeePerGas = ((RlpString) fields.get(2)).asPositiveBigInteger();
         final BigInteger maxFeePerGas = ((RlpString) fields.get(3)).asPositiveBigInteger();
@@ -116,6 +116,24 @@ public class TransactionDecoder {
         else if (firstByte == TransactionType.EIP2930.getRlpType()) return TransactionType.EIP2930;
         else if (firstByte == TransactionType.EIP7702.getRlpType()) return TransactionType.EIP7702;
         else return TransactionType.LEGACY;
+    }
+
+    private static long decodeChainId(final RlpType rlpType) {
+        if (!(rlpType instanceof RlpString)) {
+            throw new IllegalArgumentException(
+                    "Malformed transaction: chainId must be an RLP string");
+        }
+
+        final BigInteger chainId = ((RlpString) rlpType).asPositiveBigInteger();
+        if (chainId.compareTo(BigInteger.valueOf(Long.MAX_VALUE)) > 0) {
+            throw new IllegalArgumentException(
+                    "Chain ID exceeds the supported range: "
+                            + chainId
+                            + " (maximum "
+                            + Long.MAX_VALUE
+                            + ")");
+        }
+        return chainId.longValue();
     }
 
     private static RawTransaction decodeEIP4844Transaction(final byte[] transaction) {
@@ -218,7 +236,7 @@ public class TransactionDecoder {
                             + txValues.size());
         }
 
-        final long chainId = ((RlpString) txValues.get(0)).asPositiveBigInteger().longValue();
+        final long chainId = decodeChainId(txValues.get(0));
         final BigInteger nonce = ((RlpString) txValues.get(1)).asPositiveBigInteger();
         final BigInteger maxPriorityFeePerGas =
                 ((RlpString) txValues.get(2)).asPositiveBigInteger();
@@ -324,8 +342,7 @@ public class TransactionDecoder {
         final RlpList rlpList = RlpDecoder.decode(encodedTx);
         final RlpList values = (RlpList) rlpList.getValues().get(0);
 
-        final long chainId =
-                ((RlpString) values.getValues().get(0)).asPositiveBigInteger().longValue();
+        final long chainId = decodeChainId(values.getValues().get(0));
         final BigInteger nonce = ((RlpString) values.getValues().get(1)).asPositiveBigInteger();
         final BigInteger maxPriorityFeePerGas =
                 ((RlpString) values.getValues().get(2)).asPositiveBigInteger();
@@ -409,8 +426,7 @@ public class TransactionDecoder {
         final RlpList rlpList = RlpDecoder.decode(encodedTx);
         final RlpList values = (RlpList) rlpList.getValues().get(0);
 
-        final long chainId =
-                ((RlpString) values.getValues().get(0)).asPositiveBigInteger().longValue();
+        final long chainId = decodeChainId(values.getValues().get(0));
         final BigInteger nonce = ((RlpString) values.getValues().get(1)).asPositiveBigInteger();
         final BigInteger gasPrice = ((RlpString) values.getValues().get(2)).asPositiveBigInteger();
         final BigInteger gasLimit = ((RlpString) values.getValues().get(3)).asPositiveBigInteger();
