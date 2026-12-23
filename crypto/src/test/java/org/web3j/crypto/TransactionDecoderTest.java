@@ -26,6 +26,10 @@ import org.web3j.crypto.transaction.type.Transaction1559;
 import org.web3j.crypto.transaction.type.Transaction2930;
 import org.web3j.crypto.transaction.type.Transaction4844;
 import org.web3j.crypto.transaction.type.Transaction7702;
+import org.web3j.rlp.RlpEncoder;
+import org.web3j.rlp.RlpList;
+import org.web3j.rlp.RlpString;
+import org.web3j.rlp.RlpType;
 import org.web3j.utils.Numeric;
 
 import static java.util.stream.Collectors.toList;
@@ -34,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.web3j.crypto.BlobUtilsTest.*;
 
@@ -531,6 +536,35 @@ public class TransactionDecoderTest {
                 BigInteger.valueOf(0),
                 "",
                 BigInteger.valueOf(30000));
+    }
+
+    @Test
+    public void testRejectsChainIdBeyondSupportedRange() {
+        final BigInteger chainId = BigInteger.ONE.shiftLeft(63);
+        final List<RlpType> fields = new ArrayList<>();
+        fields.add(RlpString.create(chainId));
+        fields.add(RlpString.create(BigInteger.ZERO));
+        fields.add(RlpString.create(BigInteger.ZERO));
+        fields.add(RlpString.create(BigInteger.ZERO));
+        fields.add(RlpString.create(BigInteger.valueOf(21_000)));
+        fields.add(
+                RlpString.create(
+                        Numeric.hexStringToByteArray(
+                                "0x627306090abab3a6e1400e9345bc60c78a8bef57")));
+        fields.add(RlpString.create(BigInteger.ZERO));
+        fields.add(RlpString.create(new byte[0]));
+        fields.add(new RlpList(Collections.emptyList()));
+
+        final byte[] payload = RlpEncoder.encode(new RlpList(fields));
+        final byte[] typedTransaction = new byte[payload.length + 1];
+        typedTransaction[0] = 0x02;
+        System.arraycopy(payload, 0, typedTransaction, 1, payload.length);
+
+        final IllegalArgumentException exception =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> TransactionDecoder.decode(Numeric.toHexString(typedTransaction)));
+        assertTrue(exception.getMessage().contains(chainId.toString()));
     }
 
     @Test
