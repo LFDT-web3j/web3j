@@ -12,6 +12,7 @@
  */
 package org.web3j.rlp;
 
+import java.io.ByteArrayOutputStream;
 import java.util.Arrays;
 import java.util.List;
 
@@ -87,17 +88,12 @@ public class RlpEncoder {
         if (values.isEmpty()) {
             return encode(new byte[] {}, OFFSET_SHORT_LIST);
         } else {
-            byte[] result = new byte[0];
+            ByteArrayOutputStream result = new ByteArrayOutputStream();
             for (RlpType entry : values) {
-                result = concat(result, encode(entry));
+                byte[] encoded = encode(entry);
+                result.write(encoded, 0, encoded.length);
             }
-            return encode(result, OFFSET_SHORT_LIST);
+            return encode(result.toByteArray(), OFFSET_SHORT_LIST);
         }
-    }
-
-    private static byte[] concat(byte[] b1, byte[] b2) {
-        byte[] result = Arrays.copyOf(b1, b1.length + b2.length);
-        System.arraycopy(b2, 0, result, b1.length, b2.length);
-        return result;
     }
 }

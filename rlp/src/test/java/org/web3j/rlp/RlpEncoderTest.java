@@ -12,14 +12,47 @@
  */
 package org.web3j.rlp;
 
+import java.lang.management.ManagementFactory;
 import java.math.BigInteger;
 import java.util.Arrays;
+import java.util.Collections;
 
+import com.sun.management.ThreadMXBean;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 public class RlpEncoderTest {
+
+    @Test
+    public void testLargeListUsesBoundedAllocation() {
+        var bean = ManagementFactory.getThreadMXBean();
+        assumeTrue(bean instanceof ThreadMXBean);
+        ThreadMXBean allocations = (ThreadMXBean) bean;
+        assumeTrue(
+                allocations.isThreadAllocatedMemorySupported()
+                        && allocations.isThreadAllocatedMemoryEnabled());
+        byte[] value = new byte[32];
+        RlpList list = new RlpList(Collections.nCopies(2048, RlpString.create(value)));
+        RlpEncoder.encode(list);
+
+        long threadId = Thread.currentThread().threadId();
+        long before = allocations.getThreadAllocatedBytes(threadId);
+        byte[] encoded = RlpEncoder.encode(list);
+        long allocated = allocations.getThreadAllocatedBytes(threadId) - before;
+
+        assertTrue(
+                allocated < encoded.length * 16L,
+                "Large list encoding allocated " + allocated + " bytes for " + encoded.length);
+        RlpList decoded = (RlpList) RlpDecoder.decode(encoded).getValues().get(0);
+        assertEquals(2048, decoded.getValues().size());
+        for (RlpType entry : decoded.getValues()) {
+            assertArrayEquals(value, ((RlpString) entry).getBytes());
+        }
+    }
 
     /**
      * Examples taken from https://github.com/ethereum/wiki/wiki/RLP#examples.

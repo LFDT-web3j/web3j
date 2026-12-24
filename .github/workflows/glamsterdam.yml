@@ -1,0 +1,63 @@
+name: Glamsterdam compatibility
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: glamsterdam-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  clients:
+    name: ${{ matrix.client }} / ${{ matrix.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        client: [ geth, besu ]
+        fork: [ osaka, amsterdam ]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 21
+      - name: Contain compromised eMudhra certificate paths
+        uses: ./.github/actions/emudhra-trust
+      - uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches
+          key: ${{ runner.os }}-glamsterdam-${{ hashFiles('**/*.gradle') }}
+          restore-keys: ${{ runner.os }}-glamsterdam-
+      - name: Run isolated client acceptance tests
+        env:
+          TEST_CLIENT: ${{ matrix.client }}
+          TEST_FORK: ${{ matrix.fork }}
+        run: |
+          chmod +x gradlew
+          python3 scripts/glamsterdam/run-client.py \
+            --client "$TEST_CLIENT" --fork "$TEST_FORK" \
+            --output build/glamsterdam-evidence
+      - name: Retain named tests and client evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: glamsterdam-${{ matrix.client }}-${{ matrix.fork }}-${{ github.run_attempt }}
+          path: |
+            core/build/test-results/glamsterdamTest/
+            core/build/reports/tests/glamsterdamTest/
+            build/glamsterdam-evidence/
+            !build/glamsterdam-evidence/engine.jwt
+          if-no-files-found: error
+          retention-days: 30
