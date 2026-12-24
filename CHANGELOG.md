@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [6.2.1]() (Upcoming)
+
+### Features
+
+- Add `RawTransactionManager` and `FastRawTransactionManager` constructors that take a `TxSignService` together with receipt polling settings (`attempts` and `sleepDuration`, or a `TransactionReceiptProcessor`) [#2344](https://github.com/LFDT-web3j/web3j/pull/2344)
+
 # 6.2.0 (Upcoming)
 
 ### BREAKING CHANGES
