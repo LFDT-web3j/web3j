@@ -12,6 +12,8 @@
  */
 package org.web3j.utils;
 
+import java.util.Locale;
+
 public enum Restriction {
     RESTRICTED("restricted"),
     UNRESTRICTED("unrestricted");
@@ -28,6 +30,6 @@ public enum Restriction {
     }
 
     public static Restriction fromString(final String s) {
-        return valueOf(s.toUpperCase());
+        return valueOf(s.toUpperCase(Locale.ROOT));
     }
 }
