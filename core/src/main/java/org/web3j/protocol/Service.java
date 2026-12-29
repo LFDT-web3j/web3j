@@ -21,8 +21,10 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import io.reactivex.Flowable;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ArrayNode;
 
 import org.web3j.protocol.core.BatchRequest;
 import org.web3j.protocol.core.BatchResponse;
@@ -83,17 +85,30 @@ public abstract class Service implements Web3jService {
                         includeRawResponses
                                 ? new String(responseBytes, StandardCharsets.UTF_8)
                                 : null;
-                ArrayNode nodes = (ArrayNode) objectMapper.readTree(responseBytes);
-                List<Response<?>> responses = new ArrayList<>(nodes.size());
-
-                for (int i = 0; i < nodes.size(); i++) {
-                    Request<?, ? extends Response<?>> request = batchRequest.getRequests().get(i);
-                    Response<?> response =
-                            objectMapper.treeToValue(nodes.get(i), request.getResponseType());
-                    if (rawResponse != null) {
-                        response.setRawResponse(rawResponse);
+                List<Response<?>> responses = new ArrayList<>(batchRequest.getRequests().size());
+                try (JsonParser parser = objectMapper.createParser(responseBytes)) {
+                    if (parser.nextToken() != JsonToken.START_ARRAY) {
+                        throw new IOException("Expected a JSON-RPC batch response array");
                     }
-                    responses.add(response);
+                    while (parser.nextToken() != JsonToken.END_ARRAY) {
+                        if (responses.size() >= batchRequest.getRequests().size()) {
+                            throw new IOException("Unexpected extra JSON-RPC batch response");
+                        }
+                        Request<?, ? extends Response<?>> request =
+                                batchRequest.getRequests().get(responses.size());
+                        Response<?> response =
+                                objectMapper
+                                        .readerFor(request.getResponseType())
+                                        .without(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                                        .readValue(parser);
+                        if (rawResponse != null) {
+                            response.setRawResponse(rawResponse);
+                        }
+                        responses.add(response);
+                    }
+                    if (parser.nextToken() != null) {
+                        throw new IOException("Unexpected content after JSON-RPC batch response");
+                    }
                 }
 
                 return new BatchResponse(batchRequest.getRequests(), responses);
